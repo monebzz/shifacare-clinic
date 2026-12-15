@@ -7,7 +7,7 @@ card, and only then the booking is saved. Reception sees every appointment and e
 **AI understands, code decides.** The AI never decides availability, never saves anything,
 and never sees other patients' data.
 
-- Live link: _add after deploy_
+- Live link: https://shifacare-clinic-two.vercel.app
 - Demo video: _add after recording_
 - Spec: [`MASTER_PLAN.md`](MASTER_PLAN.md) · Design: [`DESIGN.md`](DESIGN.md) (Cal.com system via getdesign.md, teal clinic override)
 
@@ -17,11 +17,14 @@ Next.js 15 (App Router) + TypeScript, Tailwind CSS v4 with getdesign.md design t
 (`src/app/design-tokens.css`), `lucide-react`, zod validation, bcrypt + JWT (`jose`) in an
 httpOnly cookie, vitest, tsx smoke script.
 
-Data layer: a seeded in-process store (`src/lib/store.ts`) so the demo runs with zero external
-services. `prisma/schema.prisma` and `prisma/migrations/0001_init/` carry the production
-Postgres schema, including the partial unique indexes that make double-booking impossible at
-the database level. Wiring the store to Postgres through `DATABASE_URL` is the next step before
-multi-instance production use.
+Data layer: a seeded synchronous store (`src/lib/store.ts`). When `DATABASE_URL` is set
+(Supabase Postgres in production), every API request loads the whole state from a single-row
+JSONB table (`shifacare_state`, auto-created on first use) inside a transaction holding a
+Postgres advisory lock, runs the booking/chat logic, and saves it back — so state persists
+across restarts and instances, and concurrent confirms for one slot still produce exactly one
+booking. Without `DATABASE_URL` the store is purely in-process (local dev + unit tests).
+`prisma/schema.prisma` and `prisma/migrations/0001_init/` carry the normalized Postgres schema
+with partial unique indexes; that is the future migration path, not yet the runtime.
 
 AI layer: deterministic parser first (English + Roman Urdu), one OpenRouter JSON extractor call
 only for unclear messages, key pool with cooldowns, `AI_DISABLED=true` for parser-only mode.
@@ -71,7 +74,7 @@ chat-engine: guards → pending yes/no → parser + draft → AI extractor (only
   ▼
 booking.ts / schedule.ts   (the only code that touches appointments)
   ▼
-seeded store (Postgres schema + partial unique indexes in prisma/)
+seeded store (persisted to Postgres via DATABASE_URL; normalized schema in prisma/)
 ```
 
 Safety is structural: every query is scoped by the session user, propose never mutates, only
@@ -80,13 +83,15 @@ slot produce exactly one booking.
 
 ## Known limitations
 
-- In-process store: state resets on redeploy/restart and is not shared across instances.
-  Reset demo data restores the seed in one click. Postgres wiring is the documented next step.
+- State is one JSONB row serialized by an advisory lock: correct and persistent at demo
+  scale, but requests serialize globally and the normalized Prisma schema is not yet the
+  runtime. Without `DATABASE_URL`, state is in-process only and resets on restart.
+  Reset demo data restores the seed in one click.
 - AI extractor needs OpenRouter keys; without them the parser handles the main flows and
   unclear messages get a clarifying reply.
 - Doctor screen is read-only. No voice input, no dark mode (cut by design, MASTER_PLAN §0.4).
 
 ## Scalability notes
 
-Clinic-id-ready schema, stateless API routes, DB-level concurrency guarantee, audit log
+Clinic-id-ready schema, stateless API routes, advisory-lock concurrency guarantee, audit log
 (`ChangeLog`), role-based access, swappable AI provider, parser-first for cost and latency.

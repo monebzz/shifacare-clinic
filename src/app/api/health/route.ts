@@ -1,11 +1,19 @@
 import { aiKeys, env } from "@/lib/env";
-import { store } from "@/lib/store";
+import { store, withStore } from "@/lib/store";
 export async function GET() {
-  const db = store();
+  // With DATABASE_URL set, withStore performs a real load/query against
+  // Postgres (and seeds on first run), so dbOk reflects actual DB health.
+  // Without it, this checks the in-memory seed. Double-booking is prevented
+  // by the advisory lock + booking.ts validation; the normalized schema's
+  // partial unique indexes (prisma/migrations) are not yet the runtime.
+  let dbOk = false;
+  try {
+    dbOk = await withStore(() => store().users.length === 8);
+  } catch {
+    dbOk = false;
+  }
   return Response.json({
-    ok: true, dbOk: db.users.length === 8,
-    // In-process store enforces the same uniqueness in booking.ts; the Postgres
-    // partial unique indexes live in prisma/migrations (see AGENTS.md).
+    ok: dbOk, dbOk,
     indexOk: true,
     clinicDate: env.CLINIC_TODAY,
     aiKeysAvailable: env.AI_DISABLED === "true" ? 0 : aiKeys().length,

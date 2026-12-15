@@ -18,7 +18,11 @@ Source of truth: `MASTER_PLAN.md` (read section 0 Laws, section 1 fixed facts, s
 - No medical diagnosis or medicine names. Emergency means call 1122, no booking.
 
 ## Runtime note
-The app runs on a seeded in-process store (`src/lib/store.ts`) so the demo works with zero external services.
-`prisma/schema.prisma` and `prisma/migrations/` carry the production Postgres schema including the partial
-unique indexes from MASTER_PLAN section 5.2. Wiring the store to Postgres via DATABASE_URL is the
-documented next step before multi-instance production use. Do not claim otherwise.
+The app runs on a seeded synchronous store (`src/lib/store.ts`). With `DATABASE_URL` set
+(Supabase Postgres in production), `withStore()` loads state from a single-row JSONB table
+(`shifacare_state`, auto-created) under a transaction-scoped advisory lock, runs the request,
+and saves it back — persistent across restarts/instances, double-booking still impossible.
+Every store-touching API route must stay wrapped in `withStore`. Without `DATABASE_URL` the
+store is in-process only (local dev + tests). `prisma/schema.prisma` and `prisma/migrations/`
+carry the normalized Postgres schema including the partial unique indexes from MASTER_PLAN
+section 5.2; that is the future migration path, not yet the runtime. Do not claim otherwise.

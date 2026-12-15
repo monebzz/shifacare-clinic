@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiError, errorResponse, requireRole, toApiError } from "@/lib/auth";
 import { handleMessage } from "@/lib/chat-engine";
+import { withStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -11,14 +12,14 @@ export async function POST(req: Request) {
     const session = await requireRole(req, ["PATIENT"]);
     const { message } = chatInput.parse(await req.json());
     if (!(req.headers.get("accept") ?? "").includes("application/x-ndjson")) {
-      return Response.json(await handleMessage(session.sub, message, () => {}));
+      return Response.json(await withStore(() => handleMessage(session.sub, message, () => {})));
     }
     const enc = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
         const send = (o: unknown) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
         try {
-          const result = await handleMessage(session.sub, message, (text) => send({ type: "stage", text }));
+          const result = await withStore(() => handleMessage(session.sub, message, (text) => send({ type: "stage", text })));
           send({ type: "result", ...result });
         } catch (e) { send({ type: "error", error: toApiError(e) }); }
         finally { controller.close(); }

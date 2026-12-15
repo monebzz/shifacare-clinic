@@ -1,10 +1,17 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import bcrypt from "bcryptjs";
+import { Pool, type PoolClient } from "pg";
 import { DEMO_PASSWORD, DOCTORS, SEED_APPOINTMENTS, SEED_USERS, type DoctorDef } from "./constants";
 import { pktToUtc } from "./clinic-date";
 import type { Role } from "./types";
 
-// In-process seeded store. One instance serves the demo; see AGENTS.md for the
-// Postgres schema that replaces this in multi-instance production.
+// Synchronous seeded store: the booking/chat logic reads and mutates these
+// arrays directly. When DATABASE_URL is set, withStore() below loads the
+// whole state from Postgres (single-row JSONB, advisory-locked) before a
+// request runs and saves it back after, so state survives restarts and is
+// shared across serverless instances. Without DATABASE_URL it is purely
+// in-process (local dev + unit tests). The normalized Prisma schema in
+// prisma/ is the future migration path, not the current runtime.
 export interface UserRow { id: string; email: string; passwordHash: string; name: string; role: Role; doctorSlug?: string }
 export interface AppointmentRow {
   id: string; patientId: string; doctorSlug: string; startAt: Date;
@@ -75,3 +82,105 @@ export function resetStore(): Store {
 }
 export const userById = (id: string) => store().users.find((u) => u.id === id);
 export const userByEmail = (email: string) => store().users.find((u) => u.email === email.toLowerCase());
+
+// ---------------------------------------------------------------------------
+// Postgres persistence (active only when DATABASE_URL is set)
+// ---------------------------------------------------------------------------
+
+export interface SerializedState {
+  users: UserRow[];
+  appointments: Array<Omit<AppointmentRow, "startAt" | "createdAt" | "updatedAt"> & { startAt: string; createdAt: string; updatedAt: string }>;
+  changes: Array<Omit<ChangeLogRow, "oldStartAt" | "newStartAt" | "createdAt"> & { oldStartAt?: string; newStartAt?: string; createdAt: string }>;
+  pendings: Array<Omit<PendingRow, "newStartAt" | "expiresAt" | "createdAt"> & { newStartAt?: string; expiresAt: string; createdAt: string }>;
+  messages: Array<Omit<ChatMessageRow, "createdAt"> & { createdAt: string }>;
+  drafts: Array<[string, Draft]>;
+}
+
+const iso = (d?: Date) => (d ? d.toISOString() : undefined);
+const revive = (s?: string) => (s ? new Date(s) : undefined);
+
+/** Doctors always come from constants and are never persisted. */
+export function serializeState(s: Store): SerializedState {
+  return {
+    users: s.users,
+    appointments: s.appointments.map((a) => ({ ...a, startAt: a.startAt.toISOString(), createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString() })),
+    changes: s.changes.map((c) => ({ ...c, oldStartAt: iso(c.oldStartAt), newStartAt: iso(c.newStartAt), createdAt: c.createdAt.toISOString() })),
+    pendings: s.pendings.map((p) => ({ ...p, newStartAt: iso(p.newStartAt), expiresAt: p.expiresAt.toISOString(), createdAt: p.createdAt.toISOString() })),
+    messages: s.messages.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() })),
+    drafts: [...s.drafts.entries()],
+  };
+}
+
+export function deserializeState(raw: SerializedState): Store {
+  return {
+    doctors: DOCTORS,
+    users: raw.users ?? [],
+    appointments: (raw.appointments ?? []).map((a) => ({ ...a, startAt: new Date(a.startAt), createdAt: new Date(a.createdAt), updatedAt: new Date(a.updatedAt) })),
+    changes: (raw.changes ?? []).map((c) => ({ ...c, oldStartAt: revive(c.oldStartAt), newStartAt: revive(c.newStartAt), createdAt: new Date(c.createdAt) })),
+    pendings: (raw.pendings ?? []).map((p) => ({ ...p, newStartAt: revive(p.newStartAt), expiresAt: new Date(p.expiresAt), createdAt: new Date(p.createdAt) })),
+    messages: (raw.messages ?? []).map((m) => ({ ...m, createdAt: new Date(m.createdAt) })),
+    drafts: new Map(raw.drafts ?? []),
+  };
+}
+
+const globalPool = globalThis as unknown as { __shifacarePool?: Pool };
+function pool(databaseUrl: string): Pool {
+  if (!globalPool.__shifacarePool) {
+    const needsSsl = /supabase\.(co|com)/.test(databaseUrl) || databaseUrl.includes("sslmode=require");
+    globalPool.__shifacarePool = new Pool({
+      connectionString: databaseUrl,
+      max: 3,
+      ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+    });
+  }
+  return globalPool.__shifacarePool;
+}
+
+// Fixed advisory-lock key: every instance serializes on the same lock, which
+// is what keeps double-booking impossible across serverless instances.
+const LOCK_KEY = 727_202_612;
+
+const inStore = new AsyncLocalStorage<true>();
+
+/**
+ * Run fn against the store, persisting to Postgres when DATABASE_URL is set.
+ * Load and save happen inside one transaction holding an advisory lock, so
+ * concurrent requests (even on different instances) never interleave.
+ * Without DATABASE_URL this is a pass-through over the in-memory store.
+ */
+export async function withStore<T>(fn: () => Promise<T> | T): Promise<T> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl || inStore.getStore()) return fn();
+
+  const client: PoolClient = await pool(databaseUrl).connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK_KEY]);
+    await client.query(
+      `CREATE TABLE IF NOT EXISTS shifacare_state (
+         id int PRIMARY KEY,
+         state jsonb NOT NULL,
+         updated_at timestamptz NOT NULL DEFAULT now()
+       )`,
+    );
+    const { rows } = await client.query<{ state: SerializedState }>(
+      "SELECT state FROM shifacare_state WHERE id = 1",
+    );
+    globalStore.__shifacareStore = rows[0] ? deserializeState(rows[0].state) : seedStore();
+
+    const result = await inStore.run(true, fn);
+
+    await client.query(
+      `INSERT INTO shifacare_state (id, state, updated_at) VALUES (1, $1::jsonb, now())
+       ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
+      [JSON.stringify(serializeState(store()))],
+    );
+    await client.query("COMMIT");
+    return result;
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}

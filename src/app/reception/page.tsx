@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CalendarPlus, CalendarX, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { CalendarCheck2, CalendarClock, CalendarPlus, CalendarX, History, Loader2, RefreshCw, RotateCcw, Stethoscope, Users } from "lucide-react";
 import AppHeader, { DOCTOR_COLORS } from "@/components/AppHeader";
 import {
   ApiError, me, receptionAppointments, receptionHistory, resetDemo, type SessionInfo,
@@ -90,113 +90,154 @@ export default function ReceptionPage() {
     } finally { setResetting(false); }
   }
 
+  const bookedCount = (appointments ?? []).filter((a) => a.status === "BOOKED").length;
+  const cancelledCount = (appointments ?? []).filter((a) => a.status === "CANCELLED").length;
+  const stats = [
+    { label: "Booked appointments", value: appointments === null ? "—" : String(bookedCount), icon: CalendarCheck2 },
+    { label: "Cancelled", value: appointments === null ? "—" : String(cancelledCount), icon: CalendarX },
+    { label: "Doctors on roster", value: doctors.length ? String(doctors.length) : "—", icon: Stethoscope },
+    { label: "Changes recorded", value: String(history.length), icon: History },
+  ];
+
   return (
     <div className="min-h-dvh">
       <AppHeader session={session} />
       {toast && (
-        <div role="status" className="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm text-white shadow-lg">{toast}</div>
+        <div role="status" className="fixed bottom-5 left-1/2 z-30 -translate-x-1/2 rounded-full bg-clinic-deep px-5 py-3 text-sm font-medium text-white shadow-lift">{toast}</div>
       )}
-      <main className="mx-auto max-w-6xl px-4 py-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight">Reception</h1>
-          <span className="text-xs text-gray-500">{updatedAt && `Last updated ${updatedAt}`}</span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <label className="sr-only" htmlFor="doctor-filter">Filter by doctor</label>
-            <select id="doctor-filter" value={doctorFilter} onChange={(e) => setDoctorFilter(e.target.value)}
-              className="min-h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm">
-              <option value="">All doctors</option>
-              {doctors.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
-            </select>
-            <label className="sr-only" htmlFor="date-filter">Filter by date</label>
-            <input id="date-filter" type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)}
-              className="min-h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm" />
-            <label className="flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm">
-              <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} />
-              Show cancelled
-            </label>
-            <button type="button" aria-label="Refresh" onClick={() => refresh().catch(() => setToast("Connection problem. Please retry."))}
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-gray-300 bg-white hover:bg-gray-50">
-              <RefreshCw className="h-4 w-4" />
-            </button>
-            <button type="button" onClick={() => setResetOpen(true)}
-              className="flex min-h-11 items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3.5 text-sm font-medium text-red-700 hover:bg-red-50">
-              <RotateCcw className="h-4 w-4" /> Reset demo data
-            </button>
+      <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">Reception</h1>
+            <p className="mt-1.5 text-sm text-muted">
+              Every booking, reschedule and cancellation — as patients confirm them.
+              {updatedAt && <> Last updated {updatedAt}.</>}
+            </p>
           </div>
+          <button type="button" onClick={() => setResetOpen(true)}
+            className="flex min-h-11 items-center gap-1.5 rounded-full border border-red-200 bg-card px-4 text-sm font-medium text-red-700 shadow-card transition hover:bg-red-50">
+            <RotateCcw className="h-4 w-4" /> Reset demo data
+          </button>
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {stats.map((s) => (
+            <div key={s.label} className="rounded-3xl border border-hairline bg-card p-5 shadow-card">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark">
+                <s.icon className="h-5 w-5" />
+              </span>
+              <p className="mt-3.5 text-3xl font-semibold leading-none tabular-nums tracking-tight">{s.value}</p>
+              <p className="mt-1.5 text-sm text-muted">{s.label}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2.5 rounded-3xl border border-hairline bg-card p-3.5 shadow-card">
+          <span className="flex items-center gap-2 px-1.5 text-sm font-medium text-muted">
+            <Users className="h-4 w-4" /> Filter
+          </span>
+          <label className="sr-only" htmlFor="doctor-filter">Filter by doctor</label>
+          <select id="doctor-filter" value={doctorFilter} onChange={(e) => setDoctorFilter(e.target.value)}
+            className="min-h-11 rounded-full border border-hairline bg-canvas/60 px-4 text-sm outline-none transition focus:border-clinic focus:ring-4 focus:ring-clinic-soft">
+            <option value="">All doctors</option>
+            {doctors.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
+          </select>
+          <label className="sr-only" htmlFor="date-filter">Filter by date</label>
+          <input id="date-filter" type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)}
+            className="min-h-11 rounded-full border border-hairline bg-canvas/60 px-4 text-sm outline-none transition focus:border-clinic focus:ring-4 focus:ring-clinic-soft" />
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-hairline bg-canvas/60 px-4 text-sm">
+            <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)}
+              className="h-4 w-4 accent-teal-700" />
+            Show cancelled
+          </label>
+          <button type="button" aria-label="Refresh" onClick={() => refresh().catch(() => setToast("Connection problem. Please retry."))}
+            className="ml-auto flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-card transition hover:bg-clinic-soft/60 hover:text-clinic-dark">
+            <RefreshCw className="h-4.5 w-4.5" />
+          </button>
         </div>
 
         {slotStrip && (
-          <section aria-label="Availability" className="mt-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <h2 className="text-sm font-semibold">{selectedDoctor!.name} on {dateFilter}</h2>
-            <div className="mt-2 flex flex-wrap gap-2">
+          <section aria-label="Availability" className="mt-5 rounded-3xl border border-hairline bg-card p-5 shadow-card">
+            <h2 className="text-[15px] font-semibold tracking-tight">{selectedDoctor!.name} · {dateFilter}</h2>
+            <p className="mt-0.5 text-xs text-muted">Free slots can still be booked by patients in the chat.</p>
+            <div className="mt-3.5 flex flex-wrap gap-2">
               {slotStrip.map((s) => (
-                <span key={s.time} className={`rounded-full px-3 py-1.5 text-sm tabular-nums ring-1 ${
-                  s.booked ? "bg-gray-900 text-white ring-gray-900" : "bg-white text-teal-800 ring-teal-600"}`}>
-                  {s.time} {s.booked ? "booked" : "free"}
+                <span key={s.time} className={`rounded-full px-3.5 py-2 text-sm font-medium tabular-nums ring-1 ${
+                  s.booked ? "bg-clinic-deep text-white ring-clinic-deep" : "bg-clinic-soft/60 text-clinic-dark ring-clinic-tint"}`}>
+                  {s.time} · {s.booked ? "booked" : "free"}
                 </span>
               ))}
             </div>
           </section>
         )}
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_360px]">
-          <section aria-label="Appointments" className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="mt-5 grid items-start gap-5 lg:grid-cols-[1fr_360px]">
+          <section aria-label="Appointments" className="overflow-hidden rounded-3xl border border-hairline bg-card shadow-card">
+            <div className="flex items-center justify-between border-b border-hairline-soft px-5 py-4">
+              <h2 className="text-[15px] font-semibold tracking-tight">Appointments</h2>
+              <span className="rounded-full bg-clinic-soft px-3 py-1 text-xs font-medium text-clinic-dark ring-1 ring-clinic-tint">
+                {appointments === null ? "Loading" : `${visible.length} shown`}
+              </span>
+            </div>
             {appointments === null ? (
-              <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-gray-100" />)}</div>
+              <div className="space-y-3 p-5">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-hairline-soft" />)}</div>
             ) : visible.length === 0 ? (
-              <p className="p-6 text-center text-sm text-gray-600">No appointments match these filters.</p>
+              <p className="px-5 py-10 text-center text-sm text-muted">No appointments match these filters.</p>
             ) : (
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
-                    <th className="px-4 py-3 font-medium">Patient</th>
-                    <th className="px-4 py-3 font-medium">Doctor</th>
-                    <th className="px-4 py-3 font-medium">Date</th>
-                    <th className="px-4 py-3 font-medium">Time</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium">Last change</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((a) => (
-                    <tr key={a.id} className={`border-b border-gray-100 last:border-0 ${a.status === "CANCELLED" ? "text-gray-400" : ""} ${flashIds.has(a.id) ? "row-flash" : ""}`}>
-                      <td className="px-4 py-3 font-medium">{a.patientName}{a.forChild ? " (child)" : ""}</td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium ring-1 ring-gray-200">
-                          <span className="h-2 w-2 rounded-full" style={{ background: DOCTOR_COLORS[a.doctorSlug] }} />
-                          {a.doctorName}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">{a.dateLabel}</td>
-                      <td className="px-4 py-3 font-medium tabular-nums">{a.timeLabel}</td>
-                      <td className="px-4 py-3">
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${
-                          a.status === "BOOKED" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-red-50 text-red-700 ring-red-200"}`}>
-                          {a.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs">{a.lastChange?.label ?? "—"}</td>
+              <div className="nice-scroll overflow-x-auto">
+                <table className="w-full min-w-[660px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-hairline-soft bg-canvas/70 text-[11px] uppercase tracking-[0.12em] text-muted">
+                      <th className="px-5 py-3 font-semibold">Patient</th>
+                      <th className="px-4 py-3 font-semibold">Doctor</th>
+                      <th className="px-4 py-3 font-semibold">Date</th>
+                      <th className="px-4 py-3 font-semibold">Time</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-5 py-3 font-semibold">Last change</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {visible.map((a) => (
+                      <tr key={a.id} className={`border-b border-hairline-soft transition last:border-0 hover:bg-clinic-soft/30 ${a.status === "CANCELLED" ? "text-muted" : ""} ${flashIds.has(a.id) ? "row-flash" : ""}`}>
+                        <td className="whitespace-nowrap px-5 py-3.5 font-semibold">{a.patientName}{a.forChild ? <span className="font-normal text-muted"> (child)</span> : ""}</td>
+                        <td className="px-4 py-3.5">
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-canvas px-2.5 py-1 text-xs font-medium ring-1 ring-hairline">
+                            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: DOCTOR_COLORS[a.doctorSlug] }} />
+                            {a.doctorName}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">{a.dateShort} {a.dateStr.slice(0, 4)}</td>
+                        <td className="px-4 py-3.5 text-[15px] font-semibold tabular-nums">{a.timeLabel}</td>
+                        <td className="px-4 py-3.5">
+                          <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide ring-1 ${
+                            a.status === "BOOKED" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-red-50 text-red-700 ring-red-200"}`}>
+                            {a.status}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-xs text-muted">{a.lastChange?.label ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 
-          <section aria-label="Change history" className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <h2 className="text-base font-semibold">Change history</h2>
+          <section aria-label="Change history" className="rounded-3xl border border-hairline bg-card p-5 shadow-card">
+            <h2 className="text-[15px] font-semibold tracking-tight">Change history</h2>
+            <p className="mt-0.5 text-xs text-muted">Newest first. Confirmed changes only.</p>
             {history.length === 0 ? (
-              <p className="mt-3 text-sm text-gray-600">No changes yet.</p>
+              <p className="mt-4 text-sm text-muted">No changes yet.</p>
             ) : (
-              <ul className="mt-3 space-y-3">
+              <ul className="relative mt-5 space-y-4 before:absolute before:bottom-2 before:left-[15px] before:top-2 before:w-px before:bg-hairline">
                 {history.map((entry) => {
                   const Icon = ACTION_ICON[entry.action];
                   return (
-                    <li key={entry.id} className="flex gap-2.5 text-sm">
-                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 ring-1 ring-teal-200">
-                        <Icon className="h-3.5 w-3.5" />
+                    <li key={entry.id} className="relative flex gap-3 text-sm leading-relaxed">
+                      <span className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark ring-4 ring-card">
+                        <Icon className="h-4 w-4" />
                       </span>
-                      <span>{entry.text}</span>
+                      <span className="min-w-0 pt-1 text-body">{entry.text}</span>
                     </li>
                   );
                 })}
@@ -207,18 +248,21 @@ export default function ReceptionPage() {
       </main>
 
       {resetOpen && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true" aria-labelledby="reset-title">
-          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
-            <h2 id="reset-title" className="text-base font-semibold">Reset demo data?</h2>
-            <p className="mt-2 text-sm text-gray-600">All appointments and chats will be restored to the original seed.</p>
-            <div className="mt-5 flex gap-2">
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-clinic-deep/50 px-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+          <div className="w-full max-w-md rounded-3xl bg-card p-6 shadow-lift sm:p-7">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-100">
+              <RotateCcw className="h-5 w-5" />
+            </span>
+            <h2 id="reset-title" className="mt-4 text-xl font-semibold tracking-tight">Reset demo data?</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">All appointments and chats will be restored to the original seed — Bilal, Usama and Rabia booked, Hira with none.</p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
               <button type="button" disabled={resetting} onClick={() => setResetOpen(false)}
-                className="min-h-11 flex-1 rounded-lg border border-gray-300 text-sm font-medium hover:bg-gray-50 disabled:opacity-60">
+                className="min-h-12 flex-1 rounded-full border border-hairline text-sm font-medium transition hover:bg-canvas disabled:opacity-60">
                 Keep data
               </button>
               <button type="button" disabled={resetting} onClick={doReset}
-                className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
-                {resetting && <Loader2 className="h-4 w-4 animate-spin" />} Reset
+                className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-red-600 text-sm font-semibold text-white shadow-card transition hover:bg-red-700 disabled:opacity-60">
+                {resetting && <Loader2 className="h-4 w-4 animate-spin" />} Reset demo
               </button>
             </div>
           </div>

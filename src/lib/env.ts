@@ -8,6 +8,8 @@ const schema = z.object({
   AI_FALLBACK_API_KEY: z.string().default(""),
   AI_FALLBACK_MODEL: z.string().default(""),
   AI_DISABLED: z.string().default("false"),
+  // Optional: when set, store state persists in Postgres (see store.ts).
+  DATABASE_URL: z.string().optional(),
 });
 export const env = schema.parse(process.env);
 export const aiKeys = () => env.AI_API_KEYS.split(",").map((s) => s.trim()).filter(Boolean);

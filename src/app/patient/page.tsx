@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bot, CalendarClock, Check, Loader2, RefreshCw, Send, X } from "lucide-react";
+import { Bot, CalendarCheck2, CalendarClock, Check, Loader2, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import AppHeader, { DOCTOR_COLORS, initials } from "@/components/AppHeader";
 import {
   ApiError, chatHistory, confirmPending, declinePending, me, myAppointments,
@@ -153,126 +153,173 @@ export default function PatientPage() {
   }
 
   const appointmentsPanel = (
-    <section aria-label="My appointments" className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">My appointments</h2>
+    <section aria-label="My appointments" className="rounded-3xl border border-hairline bg-card p-5 shadow-card">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">My appointments</h2>
+          <p className="mt-0.5 text-xs text-muted">
+            {appointments === null ? "Loading…" : appointments.length === 0 ? "Nothing booked yet" : `${appointments.length} upcoming`}
+          </p>
+        </div>
         <button type="button" aria-label="Refresh appointments" onClick={() => refreshAppointments().catch(() => setToast("Connection problem. Please retry."))}
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100">
-          <RefreshCw className="h-4 w-4" />
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-clinic-soft hover:text-clinic-dark">
+          <RefreshCw className="h-4.5 w-4.5" />
         </button>
       </div>
       {appointments === null ? (
-        <div className="mt-4 space-y-3" aria-label="Loading appointments">
-          {[0, 1].map((i) => <div key={i} className="h-20 animate-pulse rounded-lg bg-gray-100" />)}
+        <div className="mt-5 space-y-3" aria-label="Loading appointments">
+          {[0, 1].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-hairline-soft" />)}
         </div>
       ) : appointments.length === 0 ? (
-        <div className="mt-4 rounded-lg bg-gray-50 px-4 py-6 text-center text-sm text-gray-600">
-          <CalendarClock className="mx-auto mb-2 h-6 w-6 text-gray-400" />
-          No upcoming appointments. Ask the assistant to book one.
+        <div className="mt-5 rounded-2xl bg-clinic-soft/60 px-5 py-8 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-card text-clinic shadow-card">
+            <CalendarClock className="h-6 w-6" />
+          </span>
+          <p className="mt-3 text-sm font-medium">No upcoming appointments</p>
+          <p className="mt-1 text-sm text-muted">Ask the assistant to book one — it takes one message.</p>
         </div>
       ) : (
-        <ul className="mt-3 space-y-3">
+        <ul className="mt-5 space-y-3.5">
           {appointments.map((a) => (
-            <li key={a.id} className="rounded-lg border border-gray-200 p-3">
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-                  style={{ background: DOCTOR_COLORS[a.doctorSlug] ?? "#0d9488" }}>{initials(a.doctorName)}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{a.doctorName}</p>
-                  <p className="text-xs text-gray-500">{a.speciality}{a.forChild ? " · for child" : ""}</p>
-                  <p className="mt-1 text-sm">{a.dateLabel}</p>
-                  <p className="text-lg font-semibold tabular-nums">{a.timeLabel}</p>
+            <li key={a.id} className="overflow-hidden rounded-2xl border border-hairline bg-card shadow-card">
+              <div className="h-1.5" style={{ background: DOCTOR_COLORS[a.doctorSlug] ?? "#0d9488" }} />
+              <div className="p-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                    style={{ background: DOCTOR_COLORS[a.doctorSlug] ?? "#0d9488" }}>{initials(a.doctorName)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold leading-tight">{a.doctorName}</p>
+                    <p className="mt-0.5 text-xs text-muted">{a.speciality}{a.forChild ? " · for child" : ""}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-emerald-700 ring-1 ring-emerald-200">{a.status}</span>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">{a.status}</span>
-              </div>
-              {a.lastChange && (
-                <span className="mt-2 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
-                  {a.lastChange.label}
-                </span>
-              )}
-              <div className="mt-3 flex gap-2">
-                <button type="button" disabled={sending}
-                  onClick={() => { setTab("chat"); send(`I want to reschedule my appointment with ${a.doctorName} on ${a.dateLabel}`); }}
-                  className="min-h-11 flex-1 rounded-lg border border-gray-300 text-sm font-medium hover:border-teal-600 hover:text-teal-700 disabled:opacity-50">
-                  Reschedule
-                </button>
-                <button type="button" disabled={sending}
-                  onClick={() => { setTab("chat"); send(`Cancel my appointment with ${a.doctorName} on ${a.dateLabel}`); }}
-                  className="min-h-11 flex-1 rounded-lg border border-gray-300 text-sm font-medium hover:border-red-400 hover:text-red-700 disabled:opacity-50">
-                  Cancel
-                </button>
+                <div className="mt-3.5 flex items-end justify-between gap-3 rounded-xl bg-canvas px-3.5 py-3">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Date</p>
+                    <p className="mt-0.5 text-sm font-medium">{a.dateLabel}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Time</p>
+                    <p className="mt-0.5 text-xl font-semibold leading-none tabular-nums">{a.timeLabel}</p>
+                  </div>
+                </div>
+                {a.lastChange && (
+                  <span className="mt-3 inline-block rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+                    {a.lastChange.label}
+                  </span>
+                )}
+                <div className="mt-3.5 flex gap-2">
+                  <button type="button" disabled={sending}
+                    onClick={() => { setTab("chat"); send(`I want to reschedule my appointment with ${a.doctorName} on ${a.dateLabel}`); }}
+                    className="min-h-11 flex-1 rounded-full border border-hairline text-sm font-medium transition hover:border-clinic hover:bg-clinic-soft/60 hover:text-clinic-dark disabled:opacity-50">
+                    Reschedule
+                  </button>
+                  <button type="button" disabled={sending}
+                    onClick={() => { setTab("chat"); send(`Cancel my appointment with ${a.doctorName} on ${a.dateLabel}`); }}
+                    className="min-h-11 flex-1 rounded-full border border-hairline text-sm font-medium transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50">
+                    Cancel
+                  </button>
+                </div>
               </div>
             </li>
           ))}
         </ul>
       )}
+      <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-muted">
+        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-clinic" />
+        Tip: you can also just type “move it to Friday, same time” in the chat.
+      </p>
     </section>
   );
 
   const chatPanel = (
-    <section aria-label="Assistant" className="flex min-h-0 flex-1 flex-col rounded-xl border border-gray-200 bg-white shadow-sm">
-      <div ref={logRef} aria-live="polite" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+    <section aria-label="Assistant" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-hairline bg-card shadow-card">
+      <div className="flex items-center gap-3 border-b border-hairline-soft px-5 py-4">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-clinic text-white shadow-card">
+          <Bot className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="truncate text-[15px] font-semibold leading-tight tracking-tight">Clinic assistant</h2>
+          <p className="truncate text-xs text-muted">English or Roman Urdu · checks the real schedule</p>
+        </div>
+        <span className="ml-auto hidden shrink-0 rounded-full bg-clinic-soft px-3 py-1.5 text-xs font-medium text-clinic-dark ring-1 ring-clinic-tint sm:block">
+          Confirm before anything changes
+        </span>
+      </div>
+
+      <div ref={logRef} aria-live="polite" className="nice-scroll min-h-0 flex-1 space-y-5 overflow-y-auto bg-canvas/70 px-4 py-5 sm:px-6">
         {bubbles.map((b) => (
           <div key={b.id} className={`bubble-in flex ${b.role === "user" ? "justify-end" : "justify-start"}`}>
             {b.role === "assistant" && (
-              <span className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white">
+              <span className="mr-2.5 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-clinic text-white shadow-card">
                 <Bot className="h-4 w-4" />
               </span>
             )}
-            <div className={`max-w-[80%] ${b.role === "user" ? "text-right" : ""}`}>
-              <div className={`whitespace-pre-wrap rounded-xl px-3.5 py-2.5 text-left text-sm leading-relaxed ${
-                b.role === "user" ? "bg-teal-50 text-teal-950 ring-1 ring-teal-200" : "bg-gray-50 ring-1 ring-gray-200"}`}>
+            <div className={`min-w-0 max-w-[88%] sm:max-w-[78%] ${b.role === "user" ? "text-right" : ""}`}>
+              <div className={`whitespace-pre-wrap px-4 py-3 text-left text-[15px] leading-relaxed ${
+                b.role === "user"
+                  ? "rounded-3xl rounded-br-lg bg-clinic text-white shadow-card"
+                  : "rounded-3xl rounded-bl-lg bg-card text-body ring-1 ring-hairline shadow-card"}`}>
                 {b.content}
               </div>
               {b.card && (
-                <div className="mt-2 rounded-xl border-2 border-teal-600 bg-white p-4 text-left shadow-sm">
-                  <p className="text-sm font-semibold">{b.card.title}</p>
-                  <dl className="mt-2 space-y-1.5">
-                    {b.card.lines.map((line) => (
-                      <div key={line.label} className="flex justify-between gap-4 text-sm">
-                        <dt className="text-gray-500">{line.label}</dt>
-                        <dd className="text-right font-medium">{line.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {b.card.note && <p className="mt-2 text-xs text-gray-500">{b.card.note}</p>}
-                  {b.card.state === "pending" && b.card.pendingId === latestPendingId ? (
-                    <>
-                      <div className="mt-3 flex gap-2">
-                        <button type="button" disabled={!!cardBusy} onClick={() => actOnCard(b.card!, "confirm")}
-                          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-teal-600 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60">
-                          {cardBusy === b.card.pendingId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                          {b.card.confirmLabel}
-                        </button>
-                        <button type="button" disabled={!!cardBusy} onClick={() => actOnCard(b.card!, "decline")}
-                          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-300 text-sm font-medium hover:bg-gray-50 disabled:opacity-60">
-                          <X className="h-4 w-4" /> {b.card.cancelLabel}
-                        </button>
-                      </div>
-                      <p className="mt-2 text-xs text-gray-500">Valid for 10 minutes. Nothing changes until you confirm.</p>
-                    </>
-                  ) : (
-                    <span className={`mt-3 inline-block rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${
-                      b.card.state === "confirmed" ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                      : b.card.state === "declined" ? "bg-gray-100 text-gray-600 ring-gray-300"
-                      : "bg-amber-50 text-amber-800 ring-amber-200"}`}>
-                      {b.card.state === "confirmed" ? "Confirmed"
-                        : b.card.state === "declined" ? "Nothing was changed"
-                        : b.card.state === "expired" ? "Expired" : "No longer active"}
-                    </span>
-                  )}
+                <div className="mt-3 overflow-hidden rounded-3xl bg-card text-left shadow-lift ring-1 ring-clinic/30">
+                  <div className="h-1.5 bg-clinic" />
+                  <div className="p-5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark">
+                        <CalendarCheck2 className="h-4.5 w-4.5" />
+                      </span>
+                      <p className="min-w-0 flex-1 text-[15px] font-semibold tracking-tight">{b.card.title}</p>
+                      {b.card.state !== "pending" && (
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${
+                          b.card.state === "confirmed" ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                          : b.card.state === "declined" ? "bg-hairline-soft text-muted ring-hairline"
+                          : "bg-amber-50 text-amber-800 ring-amber-200"}`}>
+                          {b.card.state === "confirmed" ? "Confirmed"
+                            : b.card.state === "declined" ? "Nothing changed"
+                            : b.card.state === "expired" ? "Expired" : "No longer active"}
+                        </span>
+                      )}
+                    </div>
+                    <dl className="mt-4 divide-y divide-hairline-soft rounded-2xl bg-canvas px-4">
+                      {b.card.lines.map((line) => (
+                        <div key={line.label} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+                          <dt className="shrink-0 text-muted">{line.label}</dt>
+                          <dd className="text-right font-semibold tabular-nums">{line.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {b.card.note && <p className="mt-3 text-xs leading-relaxed text-muted">{b.card.note}</p>}
+                    {b.card.state === "pending" && b.card.pendingId === latestPendingId && (
+                      <>
+                        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                          <button type="button" disabled={!!cardBusy} onClick={() => actOnCard(b.card!, "confirm")}
+                            className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-clinic px-5 text-sm font-semibold text-white shadow-card transition hover:bg-clinic-dark disabled:opacity-60">
+                            {cardBusy === b.card.pendingId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                            {b.card.confirmLabel}
+                          </button>
+                          <button type="button" disabled={!!cardBusy} onClick={() => actOnCard(b.card!, "decline")}
+                            className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-full border border-hairline px-5 text-sm font-medium transition hover:bg-canvas disabled:opacity-60">
+                            <X className="h-4 w-4" /> {b.card.cancelLabel}
+                          </button>
+                        </div>
+                        <p className="mt-3 text-center text-xs text-muted">Valid for 10 minutes. Nothing changes until you confirm.</p>
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
               {!!b.alternatives?.length && (
-                <div className="mt-2 text-left">
-                  <p className="text-xs font-medium text-gray-500">Nearest free slots:</p>
-                  <div className="mt-1.5 flex flex-wrap gap-2">
+                <div className="mt-3 text-left">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Nearest free slots</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
                     {b.alternatives.map((alt) => (
                       <button key={alt.startAtIso + alt.doctorSlug} type="button" disabled={!!cardBusy}
                         onClick={() => chooseAlternative(b, alt)}
-                        className="min-h-11 rounded-full border border-teal-600 px-3.5 text-sm font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-60">
-                        {cardBusy === b.id && <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" />}
-                        {alt.dateShort} {alt.timeLabel}
+                        className="inline-flex min-h-11 items-center rounded-full border border-clinic/60 bg-card px-4 text-sm font-medium tabular-nums text-clinic-dark shadow-card transition hover:bg-clinic hover:text-white disabled:opacity-60">
+                        {cardBusy === b.id && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                        {alt.dateShort} · {alt.timeLabel}
                       </button>
                     ))}
                   </div>
@@ -282,40 +329,42 @@ export default function PatientPage() {
           </div>
         ))}
         {sending && stage && (
-          <div className="bubble-in flex items-center gap-2 text-sm text-gray-600" role="status">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-600 text-white"><Bot className="h-4 w-4" /></span>
-            <span className="inline-flex items-center gap-2 rounded-xl bg-gray-50 px-3.5 py-2.5 ring-1 ring-gray-200">
-              <Loader2 className="h-4 w-4 animate-spin text-teal-700" /> {stage}
+          <div className="bubble-in flex items-start" role="status">
+            <span className="mr-2.5 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-clinic text-white shadow-card"><Bot className="h-4 w-4" /></span>
+            <span className="inline-flex max-w-[88%] items-center gap-2.5 rounded-3xl rounded-bl-lg bg-card px-4 py-3 text-sm text-body ring-1 ring-hairline shadow-card">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-clinic" /> {stage}
             </span>
           </div>
         )}
         {failedMessage && !sending && (
           <button type="button" onClick={() => send(failedMessage)}
-            className="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-medium hover:bg-gray-50">
+            className="min-h-11 rounded-full border border-hairline bg-card px-5 text-sm font-medium shadow-card transition hover:bg-clinic-soft/60">
             Retry
           </button>
         )}
       </div>
 
-      <div className="border-t border-gray-200 p-3">
-        <div className="mb-2 flex flex-wrap gap-2">
+      <div className="border-t border-hairline-soft bg-card px-4 pb-4 pt-3 sm:px-5">
+        <div className="nice-scroll -mx-1 flex gap-2 overflow-x-auto px-1 pb-2.5">
           {QUICK.map((q) => (
             <button key={q} type="button" disabled={sending} onClick={() => send(q)}
-              className="min-h-11 rounded-full bg-gray-100 px-3.5 text-sm font-medium hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50">
+              className="min-h-11 shrink-0 whitespace-nowrap rounded-full bg-clinic-soft/70 px-4 text-sm font-medium text-clinic-dark ring-1 ring-clinic-tint/70 transition hover:bg-clinic-soft disabled:opacity-50">
               {q}
             </button>
           ))}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-end gap-2">
+        <form onSubmit={(e) => { e.preventDefault(); send(input); }}
+          className="flex items-end gap-2 rounded-3xl border border-hairline bg-canvas/60 p-2 transition focus-within:border-clinic focus-within:bg-card focus-within:ring-4 focus-within:ring-clinic-soft">
           <label htmlFor="chat-input" className="sr-only">Message the assistant</label>
           <textarea id="chat-input" rows={2} maxLength={1000} value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
             placeholder="e.g. Move my appointment to Friday, same time"
-            className="min-h-11 flex-1 resize-none rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100" />
+            className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none placeholder:text-muted/80" />
           <button type="submit" disabled={sending || !input.trim()} aria-label="Send message"
-            className="flex min-h-11 items-center gap-1.5 rounded-lg bg-teal-600 px-4 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-clinic px-5 text-sm font-semibold text-white shadow-card transition hover:bg-clinic-dark disabled:cursor-not-allowed disabled:opacity-50">
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            <span className="hidden sm:inline">Send</span>
           </button>
         </form>
       </div>
@@ -326,22 +375,22 @@ export default function PatientPage() {
     <div className="flex min-h-dvh flex-col">
       <AppHeader session={session} />
       {toast && (
-        <div role="status" className="fixed bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm text-white shadow-lg">
+        <div role="status" className="fixed bottom-5 left-1/2 z-20 -translate-x-1/2 rounded-full bg-clinic-deep px-5 py-3 text-sm font-medium text-white shadow-lift">
           {toast}
         </div>
       )}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-4 lg:flex-row">
-        <div className="flex gap-2 lg:hidden" role="tablist" aria-label="Patient views">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6 lg:h-[calc(100dvh-69px)] lg:flex-none lg:flex-row lg:gap-5">
+        <div className="flex rounded-full bg-hairline-soft p-1 lg:hidden" role="tablist" aria-label="Patient views">
           {(["chat", "appointments"] as const).map((name) => (
             <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => setTab(name)}
-              className={`min-h-11 flex-1 rounded-lg text-sm font-medium ring-1 ${
-                tab === name ? "bg-teal-600 text-white ring-teal-600" : "bg-white ring-gray-300"}`}>
+              className={`min-h-11 flex-1 rounded-full text-sm font-medium transition ${
+                tab === name ? "bg-card font-semibold shadow-card" : "text-muted"}`}>
               {name === "chat" ? "Assistant" : "My appointments"}
             </button>
           ))}
         </div>
-        <div className={`min-h-0 flex-1 flex-col ${tab === "chat" ? "flex" : "hidden"} lg:flex`}>{chatPanel}</div>
-        <div className={`w-full shrink-0 lg:w-[360px] ${tab === "appointments" ? "block" : "hidden"} lg:block`}>
+        <div className={`min-h-0 min-w-0 flex-1 flex-col ${tab === "chat" ? "flex h-[calc(100dvh-196px)] lg:h-auto" : "hidden"} lg:flex`}>{chatPanel}</div>
+        <div className={`nice-scroll w-full min-w-0 shrink-0 lg:w-[372px] lg:overflow-y-auto ${tab === "appointments" ? "block" : "hidden"} lg:block`}>
           {appointmentsPanel}
         </div>
       </main>

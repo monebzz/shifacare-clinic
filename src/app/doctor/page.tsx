@@ -26,28 +26,49 @@ export default function DoctorPage() {
   return (
     <div className="min-h-dvh">
       <AppHeader session={session} />
-      <main className="mx-auto max-w-3xl px-4 py-4">
-        <h1 className="text-xl font-semibold tracking-tight">Your upcoming appointments</h1>
+      <main className="mx-auto w-full max-w-[860px] px-4 py-6 sm:px-6 sm:py-8">
+        <h1 className="text-3xl font-semibold tracking-tight">Your upcoming appointments</h1>
+        <p className="mt-1.5 text-sm text-muted">
+          {session.user.name} · clinic date {session.clinicDateLabel}. Patients book and move visits through the assistant; this list updates on refresh.
+        </p>
         {appointments === null ? (
-          <div className="mt-4 space-y-3">{[0, 1].map((i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-gray-100" />)}</div>
+          <div className="mt-6 space-y-3">{[0, 1].map((i) => <div key={i} className="h-24 animate-pulse rounded-3xl bg-hairline-soft" />)}</div>
         ) : appointments.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-600 shadow-sm">
-            <CalendarClock className="mx-auto mb-2 h-6 w-6 text-gray-400" /> No upcoming appointments.
+          <div className="mt-6 rounded-3xl border border-hairline bg-card px-5 py-12 text-center shadow-card">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark">
+              <CalendarClock className="h-6 w-6" />
+            </span>
+            <p className="mt-3 text-[15px] font-medium">No upcoming appointments</p>
+            <p className="mt-1 text-sm text-muted">New bookings will appear here once patients confirm them.</p>
           </div>
         ) : (
-          <ul className="mt-4 space-y-3">
-            {appointments.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold text-white"
-                  style={{ background: DOCTOR_COLORS[a.doctorSlug] ?? "#0d9488" }}>{initials(a.patientName ?? "?")}</span>
-                <div className="flex-1">
-                  <p className="text-sm font-semibold">{a.patientName}{a.forChild ? " (child)" : ""}</p>
-                  <p className="text-sm text-gray-600">{a.dateLabel}</p>
-                </div>
-                <span className="text-lg font-semibold tabular-nums">{a.timeLabel}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+              {appointments.length} booked {appointments.length === 1 ? "visit" : "visits"}
+            </p>
+            <ul className="mt-3 space-y-3.5">
+              {appointments.map((a) => (
+                <li key={a.id} className="overflow-hidden rounded-3xl border border-hairline bg-card shadow-card">
+                  <div className="flex items-center gap-4 p-5">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                      style={{ background: DOCTOR_COLORS[a.doctorSlug] ?? "#0d9488" }}>{initials(a.patientName ?? "?")}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-base font-semibold tracking-tight">
+                        {a.patientName}{a.forChild ? <span className="font-normal text-muted"> · child visit</span> : ""}
+                      </p>
+                      <p className="mt-0.5 text-sm text-muted">{a.dateLabel}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-2xl font-semibold leading-none tabular-nums tracking-tight">{a.timeLabel}</p>
+                      <span className="mt-2 inline-block rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-emerald-700 ring-1 ring-emerald-200">
+                        {a.status}
+                      </span>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </main>
     </div>

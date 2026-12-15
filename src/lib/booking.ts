@@ -138,8 +138,10 @@ function updateCardState(pendingId: string, state: string) {
   if (msg?.meta) msg.meta.cardState = state;
 }
 
-// Synchronous body = atomic in one Node process. The Postgres schema enforces
-// the same guarantee with partial unique indexes (prisma/migrations).
+// Synchronous body = atomic in one Node process; withStore's Postgres
+// advisory lock extends that atomicity across instances (see store.ts).
+// The normalized schema's partial unique indexes (prisma/migrations) are
+// the future migration path, not yet the runtime.
 export function confirmPending(patientId: string, pendingId: string, lang: Lang): ChatResult {
   const db = store();
   const pending = db.pendings.find((p) => p.id === pendingId && p.patientId === patientId);
