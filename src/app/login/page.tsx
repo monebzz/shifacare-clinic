@@ -49,25 +49,31 @@ export default function LoginPage() {
       <section className="relative overflow-hidden bg-clinic-deep text-white">
         <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-clinic/40 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-brand-green-soft/20 blur-3xl" />
-        <div className="relative mx-auto flex h-full w-full max-w-xl flex-col px-6 py-7 sm:px-10 lg:py-12">
+        <div className="relative mx-auto flex h-full w-full max-w-xl flex-col px-5 py-5 sm:px-10 sm:py-7 lg:py-12">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-clinic-dark shadow-lift">
-              <HeartPulse className="h-6 w-6" />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-clinic-dark shadow-lift sm:h-11 sm:w-11">
+              <HeartPulse className="h-5.5 w-5.5 sm:h-6 sm:w-6" />
             </span>
-            <div>
-              <p className="text-base font-semibold leading-tight tracking-tight">ShifaCare Family Clinic</p>
-              <p className="text-sm leading-tight text-white/70">Islamabad · AI Clinic Booking Assistant</p>
+            <div className="min-w-0">
+              <p className="whitespace-nowrap text-[15px] font-semibold leading-tight tracking-tight sm:text-base">
+                ShifaCare <span className="hidden min-[420px]:inline">Family </span>Clinic
+              </p>
+              <p className="whitespace-nowrap text-xs leading-tight text-white/70 sm:text-sm">
+                <span className="hidden min-[420px]:inline">Islamabad · </span>AI Booking Assistant
+              </p>
             </div>
-            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium ring-1 ring-white/20">
-              <CalendarDays className="h-3.5 w-3.5" /> Tue 15 Dec 2026
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1.5 text-[11px] font-medium ring-1 ring-white/20 sm:px-3 sm:text-xs">
+              <CalendarDays className="h-3.5 w-3.5" />
+              <span className="sm:hidden">15 Dec 2026</span>
+              <span className="hidden sm:inline">Tue 15 Dec 2026</span>
             </span>
           </div>
 
-          <div className="mt-7 lg:mt-16">
-            <h1 className="max-w-md text-[32px] font-semibold leading-[1.1] sm:text-4xl tracking-tight sm:text-5xl">
+          <div className="mt-5 sm:mt-7 lg:mt-16">
+            <h1 className="max-w-md text-[28px] font-semibold leading-[1.12] tracking-tight sm:text-5xl sm:leading-[1.1]">
               Book your visit in plain words.
             </h1>
-            <p className="mt-4 max-w-md text-base leading-relaxed text-white/75">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-white/75 sm:mt-4 sm:text-base">
               Type in English or Roman Urdu — “parson busy hoon, Friday kar do” works.
               The assistant proposes, you confirm, and only then is anything saved.
             </p>
@@ -100,9 +106,9 @@ export default function LoginPage() {
       </section>
 
       {/* Sign-in panel */}
-      <section className="flex items-start justify-center px-5 py-10 sm:px-8 lg:items-center lg:py-12">
+      <section className="flex items-start justify-center px-5 py-7 sm:px-8 sm:py-10 lg:items-center lg:py-12">
         <div className="w-full max-w-[430px]">
-          <h2 className="text-3xl font-semibold tracking-tight">Welcome back</h2>
+          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Welcome back</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Log in to book, reschedule or cancel an appointment — or pick a demo account below.
           </p>
@@ -113,7 +119,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={submit} className="mt-7 space-y-5">
+          <form onSubmit={submit} className="mt-6 space-y-4 sm:mt-7 sm:space-y-5">
             <div>
               <label htmlFor="email" className="text-sm font-medium">Email</label>
               <input id="email" type="email" autoComplete="username" required value={email}
@@ -133,14 +139,14 @@ export default function LoginPage() {
               </div>
             </div>
             <button type="submit" disabled={busy}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-clinic text-[15px] font-semibold text-white shadow-lift transition hover:bg-clinic-dark disabled:cursor-not-allowed disabled:opacity-60">
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-clinic text-[15px] font-semibold text-white shadow-lift transition hover:bg-clinic-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
               {busy ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : null}
               {busy ? "Logging in…" : "Log in"}
               {!busy && <ArrowRight className="h-4.5 w-4.5" />}
             </button>
           </form>
 
-          <div className="mt-9">
+          <div className="mt-7 sm:mt-9">
             <div className="flex items-center gap-3" aria-hidden>
               <span className="h-px flex-1 bg-hairline" />
               <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Demo accounts</span>

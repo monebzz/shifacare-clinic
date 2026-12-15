@@ -92,11 +92,18 @@ export default function ReceptionPage() {
 
   const bookedCount = (appointments ?? []).filter((a) => a.status === "BOOKED").length;
   const cancelledCount = (appointments ?? []).filter((a) => a.status === "CANCELLED").length;
+  const nextBooked = (appointments ?? []).filter((a) => a.status === "BOOKED")
+    .sort((x, y) => x.startAtIso.localeCompare(y.startAtIso))[0];
+  const latestChange = history[0];
   const stats = [
-    { label: "Booked appointments", value: appointments === null ? "—" : String(bookedCount), icon: CalendarCheck2 },
-    { label: "Cancelled", value: appointments === null ? "—" : String(cancelledCount), icon: CalendarX },
-    { label: "Doctors on roster", value: doctors.length ? String(doctors.length) : "—", icon: Stethoscope },
-    { label: "Changes recorded", value: String(history.length), icon: History },
+    { label: "Booked appointments", value: appointments === null ? "—" : String(bookedCount), icon: CalendarCheck2,
+      caption: nextBooked ? `Next: ${nextBooked.dateShort} · ${nextBooked.timeLabel}` : "Nothing upcoming" },
+    { label: "Cancelled", value: appointments === null ? "—" : String(cancelledCount), icon: CalendarX,
+      caption: showCancelled ? "Shown in the list below" : "Hidden by the filter" },
+    { label: "Doctors on roster", value: doctors.length ? String(doctors.length) : "—", icon: Stethoscope,
+      caption: doctors.map((d) => d.name.replace(/^Dr\.\s*/, "").split(" ")[0]).join(" · ") || "Loading roster" },
+    { label: "Changes recorded", value: String(history.length), icon: History,
+      caption: latestChange ? `Latest: ${latestChange.action.charAt(0) + latestChange.action.slice(1).toLowerCase()} ${latestChange.byLabel}` : "No changes yet" },
   ];
 
   return (
@@ -122,12 +129,15 @@ export default function ReceptionPage() {
 
         <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-3xl border border-hairline bg-card p-5 shadow-card">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark">
+            <div key={s.label} className="flex items-start gap-3.5 rounded-3xl border border-hairline bg-card p-4 shadow-card sm:p-5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark">
                 <s.icon className="h-5 w-5" />
               </span>
-              <p className="mt-3.5 text-3xl font-semibold leading-none tabular-nums tracking-tight">{s.value}</p>
-              <p className="mt-1.5 text-sm text-muted">{s.label}</p>
+              <div className="min-w-0">
+                <p className="text-[28px] font-semibold leading-none tabular-nums tracking-tight">{s.value}</p>
+                <p className="mt-1.5 text-[13px] font-medium leading-tight sm:text-sm">{s.label}</p>
+                <p className="mt-1 hidden truncate text-xs tabular-nums text-muted sm:block" title={s.caption}>{s.caption}</p>
+              </div>
             </div>
           ))}
         </div>
@@ -138,13 +148,13 @@ export default function ReceptionPage() {
           </span>
           <label className="sr-only" htmlFor="doctor-filter">Filter by doctor</label>
           <select id="doctor-filter" value={doctorFilter} onChange={(e) => setDoctorFilter(e.target.value)}
-            className="min-h-11 rounded-full border border-hairline bg-canvas/60 px-4 text-sm outline-none transition focus:border-clinic focus:ring-4 focus:ring-clinic-soft">
+            className="min-h-11 min-w-[142px] flex-1 rounded-full border border-hairline bg-canvas/60 px-4 text-sm outline-none transition focus:border-clinic focus:ring-4 focus:ring-clinic-soft sm:min-w-0 sm:flex-none">
             <option value="">All doctors</option>
             {doctors.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
           </select>
           <label className="sr-only" htmlFor="date-filter">Filter by date</label>
           <input id="date-filter" type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)}
-            className="min-h-11 rounded-full border border-hairline bg-canvas/60 px-4 text-sm outline-none transition focus:border-clinic focus:ring-4 focus:ring-clinic-soft" />
+            className="min-h-11 min-w-[142px] flex-1 rounded-full border border-hairline bg-canvas/60 px-4 text-sm outline-none transition focus:border-clinic focus:ring-4 focus:ring-clinic-soft sm:min-w-0 sm:flex-none" />
           <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-hairline bg-canvas/60 px-4 text-sm">
             <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)}
               className="h-4 w-4 accent-teal-700" />
@@ -184,7 +194,34 @@ export default function ReceptionPage() {
             ) : visible.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-muted">No appointments match these filters.</p>
             ) : (
-              <div className="nice-scroll overflow-x-auto">
+              <>
+              <ul className="divide-y divide-hairline-soft md:hidden">
+                {visible.map((a) => (
+                  <li key={a.id} className={`px-4 py-4 ${a.status === "CANCELLED" ? "text-muted" : ""} ${flashIds.has(a.id) ? "row-flash" : ""}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-[15px] font-semibold">{a.patientName}{a.forChild ? <span className="font-normal text-muted"> (child)</span> : ""}</p>
+                        <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-canvas px-2.5 py-1 text-xs font-medium ring-1 ring-hairline">
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: DOCTOR_COLORS[a.doctorSlug] }} />
+                          {a.doctorName}
+                        </span>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-lg font-semibold leading-none tabular-nums">{a.timeLabel}</p>
+                        <p className="mt-1 text-xs tabular-nums text-muted">{a.dateShort} {a.dateStr.slice(0, 4)}</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide ring-1 ${
+                        a.status === "BOOKED" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-red-50 text-red-700 ring-red-200"}`}>
+                        {a.status}
+                      </span>
+                      <span className="text-xs text-muted">{a.lastChange?.label ?? "Original booking"}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="nice-scroll hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[660px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-hairline-soft bg-canvas/70 text-[11px] uppercase tracking-[0.12em] text-muted">
@@ -214,12 +251,13 @@ export default function ReceptionPage() {
                             {a.status}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-xs text-muted">{a.lastChange?.label ?? "—"}</td>
+                        <td className="px-5 py-3.5 text-xs text-muted">{a.lastChange?.label ?? "Original booking"}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </section>
 
@@ -234,7 +272,10 @@ export default function ReceptionPage() {
                   const Icon = ACTION_ICON[entry.action];
                   return (
                     <li key={entry.id} className="relative flex gap-3 text-sm leading-relaxed">
-                      <span className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark ring-4 ring-card">
+                      <span className={`z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-4 ring-card ${
+                        entry.action === "BOOKED" ? "bg-emerald-50 text-emerald-700"
+                        : entry.action === "RESCHEDULED" ? "bg-amber-50 text-amber-700"
+                        : "bg-red-50 text-red-600"}`}>
                         <Icon className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 pt-1 text-body">{entry.text}</span>

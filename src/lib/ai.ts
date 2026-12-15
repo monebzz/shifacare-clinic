@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { aiKeys, env } from "./env";
+import { aiKeys, env, geminiKeys } from "./env";
 import { extractDates, utcToPkt } from "./clinic-date";
 import { parseTimePhrase } from "./clinic-time";
 import { doctorBySlug } from "./constants";
@@ -73,7 +73,8 @@ async function tryProvider(baseUrl: string, key: string, model: string, input: s
 }
 
 export async function aiExtract(message: string, appointments: AppointmentRow[]): Promise<ExtractedT | null> {
-  if (env.AI_DISABLED === "true" || !env.AI_MODEL) return null;
+  if (env.AI_DISABLED === "true") return null;
+  if (!geminiKeys().length && !(env.AI_MODEL && aiKeys().length) && !env.AI_FALLBACK_API_KEY) return null;
   const input = JSON.stringify({
     message,
     my_appointments: appointments.map((a, i) => {
@@ -81,7 +82,20 @@ export async function aiExtract(message: string, appointments: AppointmentRow[])
       return { ref: i + 1, doctor: a.doctorSlug, date: pkt.dateStr, time: pkt.timeStr };
     }),
   });
-  const keys = aiKeys();
+  // Gemini direct first (user-supplied key, OpenAI-compatible endpoint).
+  for (const key of geminiKeys()) {
+    if ((cooling.get(key) ?? 0) > Date.now()) continue;
+    try {
+      const out = await tryProvider(
+        "https://generativelanguage.googleapis.com/v1beta/openai", key, env.GEMINI_MODEL, input);
+      if (out) return out;
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (status === 429 || (status !== undefined && status >= 500)) cooling.set(key, Date.now() + 60_000);
+      else if (status === 401 || status === 403) cooling.set(key, Date.now() + 3_600_000);
+    }
+  }
+  const keys = env.AI_MODEL ? aiKeys() : [];
   const ordered = keys.map((_, i) => keys[(rotation + i) % keys.length]);
   rotation++;
   for (const key of ordered) {

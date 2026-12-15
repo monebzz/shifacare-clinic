@@ -234,9 +234,10 @@ export default function PatientPage() {
 
   const chatPanel = (
     <section aria-label="Assistant" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-hairline bg-card shadow-card">
-      <div className="flex items-center gap-3 border-b border-hairline-soft px-5 py-4">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-clinic text-white shadow-card">
+      <div className="flex items-center gap-3 border-b border-hairline-soft px-4 py-3.5 sm:px-5 sm:py-4">
+        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-clinic text-white shadow-card">
           <Bot className="h-5 w-5" />
+          <span aria-hidden className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-card" />
         </span>
         <div className="min-w-0">
           <h2 className="truncate text-[15px] font-semibold leading-tight tracking-tight">Clinic assistant</h2>
@@ -247,14 +248,14 @@ export default function PatientPage() {
         </span>
       </div>
 
-      <div ref={logRef} aria-live="polite" className="nice-scroll min-h-0 flex-1 space-y-5 overflow-y-auto bg-canvas/70 px-4 py-5 sm:px-6">
-        {bubbles.map((b) => (
-          <div key={b.id} className={`bubble-in flex ${b.role === "user" ? "justify-end" : "justify-start"}`}>
-            {b.role === "assistant" && (
+      <div ref={logRef} aria-live="polite" className="nice-scroll min-h-0 flex-1 overflow-y-auto bg-canvas/70 px-4 py-5 sm:px-6">
+        {bubbles.map((b, i) => (
+          <div key={b.id} className={`bubble-in flex ${b.role === "user" ? "justify-end" : "justify-start"} ${i === 0 ? "" : bubbles[i - 1].role === b.role ? "mt-2" : "mt-5"}`}>
+            {b.role === "assistant" && (i === 0 || bubbles[i - 1].role !== "assistant" ? (
               <span className="mr-2.5 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-clinic text-white shadow-card">
                 <Bot className="h-4 w-4" />
               </span>
-            )}
+            ) : <span aria-hidden className="mr-2.5 w-8 shrink-0" />)}
             <div className={`min-w-0 max-w-[88%] sm:max-w-[78%] ${b.role === "user" ? "text-right" : ""}`}>
               <div className={`whitespace-pre-wrap px-4 py-3 text-left text-[15px] leading-relaxed ${
                 b.role === "user"
@@ -263,9 +264,15 @@ export default function PatientPage() {
                 {b.content}
               </div>
               {b.card && (
-                <div className="mt-3 overflow-hidden rounded-3xl bg-card text-left shadow-lift ring-1 ring-clinic/30">
-                  <div className="h-1.5 bg-clinic" />
-                  <div className="p-5">
+                <div className={`mt-3 overflow-hidden rounded-3xl bg-card text-left shadow-lift ring-1 ${
+                  b.card.state === "confirmed" ? "ring-emerald-300"
+                  : b.card.state === "declined" ? "opacity-80 ring-hairline"
+                  : b.card.state === "pending" ? "ring-clinic/30" : "ring-amber-300"}`}>
+                  <div className={`h-1.5 ${
+                    b.card.state === "confirmed" ? "bg-emerald-500"
+                    : b.card.state === "declined" ? "bg-hairline"
+                    : b.card.state === "pending" ? "bg-clinic" : "bg-amber-400"}`} />
+                  <div className="p-4 sm:p-5">
                     <div className="flex items-center gap-2.5">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark">
                         <CalendarCheck2 className="h-4.5 w-4.5" />
@@ -284,9 +291,9 @@ export default function PatientPage() {
                     </div>
                     <dl className="mt-4 divide-y divide-hairline-soft rounded-2xl bg-canvas px-4">
                       {b.card.lines.map((line) => (
-                        <div key={line.label} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-                          <dt className="shrink-0 text-muted">{line.label}</dt>
-                          <dd className="text-right font-semibold tabular-nums">{line.value}</dd>
+                        <div key={line.label} className="flex flex-col gap-0.5 py-3 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-4 sm:py-2.5">
+                          <dt className="shrink-0 text-xs font-semibold uppercase tracking-[0.1em] text-muted sm:text-sm sm:font-normal sm:normal-case sm:tracking-normal">{line.label}</dt>
+                          <dd className="text-[15px] font-semibold leading-snug tabular-nums sm:text-right sm:text-sm">{line.value}</dd>
                         </div>
                       ))}
                     </dl>
@@ -295,7 +302,7 @@ export default function PatientPage() {
                       <>
                         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                           <button type="button" disabled={!!cardBusy} onClick={() => actOnCard(b.card!, "confirm")}
-                            className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-clinic px-5 text-sm font-semibold text-white shadow-card transition hover:bg-clinic-dark disabled:opacity-60">
+                            className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-clinic px-5 text-sm font-semibold text-white shadow-card transition hover:bg-clinic-dark active:scale-[0.98] disabled:opacity-60">
                             {cardBusy === b.card.pendingId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                             {b.card.confirmLabel}
                           </button>
@@ -317,8 +324,9 @@ export default function PatientPage() {
                     {b.alternatives.map((alt) => (
                       <button key={alt.startAtIso + alt.doctorSlug} type="button" disabled={!!cardBusy}
                         onClick={() => chooseAlternative(b, alt)}
-                        className="inline-flex min-h-11 items-center rounded-full border border-clinic/60 bg-card px-4 text-sm font-medium tabular-nums text-clinic-dark shadow-card transition hover:bg-clinic hover:text-white disabled:opacity-60">
-                        {cardBusy === b.id && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-clinic/60 bg-card px-4 text-sm font-medium tabular-nums text-clinic-dark shadow-card transition hover:bg-clinic hover:text-white active:scale-[0.97] disabled:opacity-60">
+                        {cardBusy === b.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: DOCTOR_COLORS[alt.doctorSlug] ?? "#0d9488" }} />
                         {alt.dateShort} · {alt.timeLabel}
                       </button>
                     ))}
@@ -329,10 +337,15 @@ export default function PatientPage() {
           </div>
         ))}
         {sending && stage && (
-          <div className="bubble-in flex items-start" role="status">
+          <div className="bubble-in mt-5 flex items-start" role="status">
             <span className="mr-2.5 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-clinic text-white shadow-card"><Bot className="h-4 w-4" /></span>
             <span className="inline-flex max-w-[88%] items-center gap-2.5 rounded-3xl rounded-bl-lg bg-card px-4 py-3 text-sm text-body ring-1 ring-hairline shadow-card">
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-clinic" /> {stage}
+              <span aria-hidden className="flex shrink-0 items-center gap-1">
+                <span className="typing-dot h-1.5 w-1.5 rounded-full bg-clinic" />
+                <span className="typing-dot h-1.5 w-1.5 rounded-full bg-clinic" />
+                <span className="typing-dot h-1.5 w-1.5 rounded-full bg-clinic" />
+              </span>
+              {stage}
             </span>
           </div>
         )}
@@ -356,13 +369,13 @@ export default function PatientPage() {
         <form onSubmit={(e) => { e.preventDefault(); send(input); }}
           className="flex items-end gap-2 rounded-3xl border border-hairline bg-canvas/60 p-2 transition focus-within:border-clinic focus-within:bg-card focus-within:ring-4 focus-within:ring-clinic-soft">
           <label htmlFor="chat-input" className="sr-only">Message the assistant</label>
-          <textarea id="chat-input" rows={2} maxLength={1000} value={input}
+          <textarea id="chat-input" rows={1} maxLength={1000} value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
             placeholder="e.g. Move my appointment to Friday, same time"
-            className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none placeholder:text-muted/80" />
+            className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-[15px] leading-relaxed outline-none placeholder:text-muted/80" />
           <button type="submit" disabled={sending || !input.trim()} aria-label="Send message"
-            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-clinic px-5 text-sm font-semibold text-white shadow-card transition hover:bg-clinic-dark disabled:cursor-not-allowed disabled:opacity-50">
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-clinic px-0 text-sm font-semibold text-white shadow-card transition hover:bg-clinic-dark active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 sm:px-5">
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             <span className="hidden sm:inline">Send</span>
           </button>
@@ -375,8 +388,8 @@ export default function PatientPage() {
     <div className="flex min-h-dvh flex-col">
       <AppHeader session={session} />
       {toast && (
-        <div role="status" className="fixed bottom-5 left-1/2 z-20 -translate-x-1/2 rounded-full bg-clinic-deep px-5 py-3 text-sm font-medium text-white shadow-lift">
-          {toast}
+        <div role="status" className="bubble-in fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-clinic-deep px-5 py-3 text-sm font-medium text-white shadow-lift">
+          <Check className="h-4 w-4 shrink-0 text-brand-green-soft" /> {toast}
         </div>
       )}
       <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6 lg:h-[calc(100dvh-69px)] lg:flex-none lg:flex-row lg:gap-5">
@@ -389,7 +402,7 @@ export default function PatientPage() {
             </button>
           ))}
         </div>
-        <div className={`min-h-0 min-w-0 flex-1 flex-col ${tab === "chat" ? "flex h-[calc(100dvh-196px)] lg:h-auto" : "hidden"} lg:flex`}>{chatPanel}</div>
+        <div className={`min-h-0 min-w-0 flex-1 flex-col ${tab === "chat" ? "flex h-[calc(100dvh-168px)] lg:h-auto" : "hidden"} lg:flex`}>{chatPanel}</div>
         <div className={`nice-scroll w-full min-w-0 shrink-0 lg:w-[372px] lg:overflow-y-auto ${tab === "appointments" ? "block" : "hidden"} lg:block`}>
           {appointmentsPanel}
         </div>

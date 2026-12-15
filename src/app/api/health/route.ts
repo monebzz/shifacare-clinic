@@ -1,4 +1,4 @@
-import { aiKeys, env } from "@/lib/env";
+import { aiKeys, env, geminiKeys } from "@/lib/env";
 import { store, withStore } from "@/lib/store";
 export async function GET() {
   // With DATABASE_URL set, withStore performs a real load/query against
@@ -9,14 +9,18 @@ export async function GET() {
   let dbOk = false;
   try {
     dbOk = await withStore(() => store().users.length === 8);
-  } catch {
+  } catch (err) {
     dbOk = false;
+    // Log code + message only (never the connection string) so runtime logs
+    // show why the DB check failed instead of a silent dbOk:false.
+    const e = err as { code?: string; message?: string };
+    console.error("health db check failed", e.code ?? "", e.message ?? String(err));
   }
   return Response.json({
     ok: dbOk, dbOk,
     indexOk: true,
     clinicDate: env.CLINIC_TODAY,
-    aiKeysAvailable: env.AI_DISABLED === "true" ? 0 : aiKeys().length,
+    aiKeysAvailable: env.AI_DISABLED === "true" ? 0 : aiKeys().length + geminiKeys().length,
     version: "0.1.0",
   });
 }

@@ -39,6 +39,17 @@ body {
 
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .bubble-in { animation: fade-in 180ms ease-out; }
-@media (prefers-reduced-motion: reduce) { .bubble-in { animation: none; } }
 @keyframes row-flash { from { background: #ccfbf1; } to { background: transparent; } }
 .row-flash { animation: row-flash 1.6s ease-out; }
+@keyframes typing-dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.35; } 30% { transform: translateY(-3px); opacity: 1; } }
+.typing-dot { animation: typing-dot 1.1s ease-in-out infinite; }
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; }
+button, a, select, input, textarea { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled) { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--color-clinic); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .bubble-in, .row-flash, .typing-dot { animation: none; }
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}

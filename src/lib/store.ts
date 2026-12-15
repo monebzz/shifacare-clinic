@@ -126,9 +126,19 @@ export function deserializeState(raw: SerializedState): Store {
 const globalPool = globalThis as unknown as { __shifacarePool?: Pool };
 function pool(databaseUrl: string): Pool {
   if (!globalPool.__shifacarePool) {
-    const needsSsl = /supabase\.(co|com)/.test(databaseUrl) || databaseUrl.includes("sslmode=require");
+    const needsSsl = /supabase\.(co|com)/.test(databaseUrl) || databaseUrl.includes("sslmode=");
+    // pg-connection-string treats sslmode=require as verify-full and lets it
+    // override the ssl option below, which fails against Supabase's pooler
+    // certificate chain. Strip sslmode and control SSL explicitly instead.
+    let connectionString = databaseUrl;
+    try {
+      const url = new URL(databaseUrl);
+      url.searchParams.delete("sslmode");
+      url.searchParams.delete("uselibpqcompat");
+      connectionString = url.toString();
+    } catch { /* keep original; pg will surface the parse error */ }
     globalPool.__shifacarePool = new Pool({
-      connectionString: databaseUrl,
+      connectionString,
       max: 3,
       ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     });

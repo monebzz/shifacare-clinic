@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Loader2 } from "lucide-react";
 import AppHeader, { DOCTOR_COLORS, initials } from "@/components/AppHeader";
@@ -43,13 +43,25 @@ export default function DoctorPage() {
           </div>
         ) : (
           <>
-            <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-              {appointments.length} booked {appointments.length === 1 ? "visit" : "visits"}
-            </p>
-            <ul className="mt-3 space-y-3.5">
-              {appointments.map((a) => (
-                <li key={a.id} className="overflow-hidden rounded-3xl border border-hairline bg-card shadow-card">
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-3xl border border-hairline bg-card px-5 py-4 shadow-card">
+              <p className="text-sm"><span className="text-xl font-semibold tabular-nums tracking-tight">{appointments.length}</span>{" "}
+                <span className="text-muted">booked {appointments.length === 1 ? "visit" : "visits"}</span></p>
+              <span aria-hidden className="hidden h-8 w-px bg-hairline sm:block" />
+              <p className="text-sm text-muted">Next: <span className="font-semibold tabular-nums text-ink">{appointments[0].dateShort} · {appointments[0].timeLabel}</span>
+                {" "}with {appointments[0].patientName}</p>
+            </div>
+            <ul className="mt-5 space-y-3.5">
+              {appointments.map((a, i) => (
+                <Fragment key={a.id}>
+                {(i === 0 || appointments[i - 1].dateLabel !== a.dateLabel) && (
+                  <li aria-hidden className="pt-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted first:pt-0">
+                    {a.dateLabel}
+                  </li>
+                )}
+                <li className="overflow-hidden rounded-3xl border border-hairline bg-card shadow-card transition hover:shadow-lift">
                   <div className="flex items-center gap-4 p-5">
+                    <span aria-hidden className="hidden h-12 w-1.5 shrink-0 rounded-full sm:block"
+                      style={{ background: DOCTOR_COLORS[a.doctorSlug] ?? "#0d9488" }} />
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
                       style={{ background: DOCTOR_COLORS[a.doctorSlug] ?? "#0d9488" }}>{initials(a.patientName ?? "?")}</span>
                     <div className="min-w-0 flex-1">
@@ -66,6 +78,7 @@ export default function DoctorPage() {
                     </div>
                   </div>
                 </li>
+                </Fragment>
               ))}
             </ul>
           </>

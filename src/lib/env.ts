@@ -8,8 +8,14 @@ const schema = z.object({
   AI_FALLBACK_API_KEY: z.string().default(""),
   AI_FALLBACK_MODEL: z.string().default(""),
   AI_DISABLED: z.string().default("false"),
+  // Direct Gemini (OpenAI-compatible endpoint) — tried before OpenRouter.
+  GEMINI_API_KEY: z.string().default(""),
+  GEMINI_API_KEYS: z.string().default(""),
+  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
   // Optional: when set, store state persists in Postgres (see store.ts).
   DATABASE_URL: z.string().optional(),
 });
 export const env = schema.parse(process.env);
 export const aiKeys = () => env.AI_API_KEYS.split(",").map((s) => s.trim()).filter(Boolean);
+export const geminiKeys = () =>
+  [env.GEMINI_API_KEY, ...env.GEMINI_API_KEYS.split(",")].map((s) => s.trim()).filter(Boolean);
