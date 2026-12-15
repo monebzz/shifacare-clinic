@@ -1,17 +1,40 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, PhoneOff } from "lucide-react";
-import type Vapi from "@vapi-ai/web";
+import { Mic, Square } from "lucide-react";
 
-// Voice is a front-end only. What the patient speaks is typed live into the
-// chat composer (partial transcripts) and auto-sent through the exact same
-// send() path as typed messages on final transcript — Urdu or English. The
-// backend reply is then spoken back with vapi.say(). We deliberately do NOT
-// override the assistant's model/provider: forcing openai/gpt-4o-mini stalls
-// the pipeline (call starts, never listens) when the Vapi org has no OpenAI
-// key. The dashboard assistant is muted so only the backend reply is spoken;
-// it can never invent slots or book anything. Nothing changes before Confirm.
-type VoiceState = "idle" | "connecting" | "listening" | "hearing" | "speaking" | "error";
+// Free voice front-end: browser Web Speech API (no Vapi, no keys, no cost).
+// What the patient speaks is typed live into the chat composer (interim
+// results) and auto-sent through the exact same send() path as typed
+// messages on final result — Urdu (ur-PK) or English (en-US), toggleable.
+// The backend reply is spoken back with speechSynthesis. Nothing changes
+// before Confirm; availability/booking stay code-decided on the server.
+
+type VoiceState = "idle" | "listening" | "hearing" | "speaking" | "error";
+type Lang = "ur-PK" | "en-US";
+
+// Minimal Web Speech API typings (not in TS DOM lib everywhere).
+interface SpeechRecognitionResultItem { transcript: string }
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: ArrayLike<{ isFinal: boolean; 0: SpeechRecognitionResultItem }>;
+}
+interface SpeechRecognitionLike {
+  lang: string; continuous: boolean; interimResults: boolean; maxAlternatives: number;
+  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((e: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  onstart: (() => void) | null;
+  start: () => void; stop: () => void; abort: () => void;
+}
+
+function recognitionCtor(): (new () => SpeechRecognitionLike) | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionLike;
+    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
 
 export default function VoicePanel({
   onSync, onPartialSpeech, onUserSpeech,
@@ -20,135 +43,143 @@ export default function VoicePanel({
   onPartialSpeech: (text: string) => void;
   onUserSpeech: (text: string) => Promise<string | null>;
 }) {
-  const publicKey = process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY;
-  const assistantId = process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID;
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [hint, setHint] = useState<string | null>(null);
-  const [level, setLevel] = useState(0);
+  const [lang, setLang] = useState<Lang>("ur-PK");
   const [lines, setLines] = useState<{ role: "user" | "assistant"; text: string }[]>([]);
-  const vapiRef = useRef<Vapi | null>(null);
+  const recRef = useRef<SpeechRecognitionLike | null>(null);
+  const wantRef = useRef(false); // user wants mic on (auto-restart on end)
+  const busyRef = useRef(false); // a final utterance is being sent
+  const lastFinalRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
   const cbRef = useRef({ onSync, onPartialSpeech, onUserSpeech });
   cbRef.current = { onSync, onPartialSpeech, onUserSpeech };
-  const heardRef = useRef(false);
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastFinalRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   useEffect(() => () => {
-    if (hintTimer.current) clearTimeout(hintTimer.current);
-    vapiRef.current?.stop().catch(() => {});
+    wantRef.current = false;
+    recRef.current?.abort();
+    window.speechSynthesis?.cancel();
   }, []);
 
-  if (!publicKey || !assistantId) return null;
-
-  function fail(msg: string) {
-    console.error("[voice]", msg);
-    setState("error");
-    setError(/permission|denied|microphone|notallowed|not-allowed/i.test(msg)
-      ? "Microphone permission was denied. Allow the mic in your browser settings, then tap Talk again — or type / use Book with buttons."
-      : /network|websocket|daily|connection|timeout/i.test(msg)
-        ? "Voice connection problem. Check your internet and tap Talk again — or type your request instead."
-        : "Voice call could not start (assistant configuration). Please retry, or type / use Book with buttons instead.");
+  function speak(text: string) {
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth) return;
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = /[؀-ۿ]/.test(text) ? "ur-PK" : "en-US";
+      utter.rate = 1;
+      utter.onstart = () => setState("speaking");
+      utter.onend = () => setState(wantRef.current ? "listening" : "idle");
+      utter.onerror = () => setState(wantRef.current ? "listening" : "idle");
+      synth.speak(utter);
+    } catch { /* TTS is best-effort; reply is already in chat */ }
   }
 
-  async function start() {
-    setError(null); setHint(null); setLines([]); setLevel(0); setState("connecting");
-    heardRef.current = false;
+  async function handleFinal(text: string) {
+    const now = Date.now();
+    const norm = text.toLowerCase().replace(/\s+/g, " ");
+    if (busyRef.current) return;
+    if (lastFinalRef.current.text === norm && now - lastFinalRef.current.at < 4000) return;
+    lastFinalRef.current = { text: norm, at: now };
+    busyRef.current = true;
+    setLines((prev) => [...prev.slice(-5), { role: "user", text }]);
     try {
-      const { default: VapiClient } = await import("@vapi-ai/web");
-      const vapi = new VapiClient(publicKey!);
-      vapiRef.current = vapi;
-
-      vapi.on("call-start", () => {
-        setState("listening");
-        // Silence the dashboard assistant's own brain; we speak only the
-        // clinic backend's reply via say().
-        try { vapi.send({ type: "control", control: "mute-assistant" }); } catch { /* older SDK */ }
-        if (hintTimer.current) clearTimeout(hintTimer.current);
-        hintTimer.current = setTimeout(() => {
-          if (!heardRef.current) setHint("Not hearing you yet — check mic permission, unmute, and speak closer to the phone.");
-        }, 8000);
-      });
-      vapi.on("call-end", () => {
-        setState("idle"); setLevel(0);
-        if (hintTimer.current) clearTimeout(hintTimer.current);
-        cbRef.current.onSync();
-      });
-      vapi.on("call-start-failed", (e: { stage?: string; error?: string }) =>
-        fail(`call-start-failed at ${e?.stage ?? "?"}: ${e?.error ?? "unknown"}`));
-      vapi.on("error", (e: unknown) => {
-        const msg = String((e as { message?: string; error?: string })?.message
-          ?? (e as { error?: string })?.error ?? e ?? "");
-        // Daily emits benign errors mid-call; only fail hard before listening.
-        setState((s) => { if (s === "connecting") fail(msg); else console.error("[voice] mid-call error", msg); return s; });
-      });
-      vapi.on("local-volume-level", (v: number) => {
-        setLevel(Math.min(1, Math.max(0, v)));
-        if (v > 0.02) {
-          heardRef.current = true; setHint(null);
-          setState((s) => (s === "listening" ? "hearing" : s));
-        }
-      });
-      vapi.on("volume-level", (v: number) => { if (v > 0.02) setState((s) => (s === "listening" || s === "hearing" ? "speaking" : s)); });
-      vapi.on("speech-start", () => setState("speaking"));
-      vapi.on("speech-end", () => setState((s) => (s === "speaking" ? "listening" : s)));
-
-      vapi.on("message", async (message: {
-        type?: string; role?: string; transcript?: string; transcriptType?: string;
-      }) => {
-        if (message.type !== "transcript" || !message.transcript) return;
-        const text = message.transcript.trim();
-        if (!text) return;
-        if (message.role === "assistant") {
-          if (message.transcriptType === "final") {
-            setLines((prev) => [...prev.slice(-5), { role: "assistant", text }]);
-          }
-          return;
-        }
-        // Patient speech: type it into the composer live, auto-send on final.
-        heardRef.current = true; setHint(null);
-        if (message.transcriptType === "partial") {
-          setState((s) => (s === "speaking" ? s : "hearing"));
-          cbRef.current.onPartialSpeech(text);
-          return;
-        }
-        if (message.transcriptType !== "final") return;
-        const now = Date.now();
-        const norm = text.toLowerCase().replace(/\s+/g, " ");
-        if (lastFinalRef.current.text === norm && now - lastFinalRef.current.at < 4000) return; // dedupe
-        lastFinalRef.current = { text: norm, at: now };
-        setLines((prev) => [...prev.slice(-5), { role: "user", text }]);
-        setState("listening");
-        const reply = await cbRef.current.onUserSpeech(text).catch(() => null);
-        if (reply && vapiRef.current === vapi) {
-          try { vapi.say(reply, false, true, true); } catch (e) { console.error("[voice] say failed", e); }
-        }
-      });
-
-      await vapi.start(assistantId!, {
-        firstMessageMode: "assistant-waits-for-user",
-        transcriber: {
-          provider: "deepgram", model: "nova-3", language: "multi",
-          smartFormat: true, endpointing: 300,
-        },
-        clientMessages: [
-          "transcript", "speech-update", "status-update", "language-changed",
-          "user-interrupted", "tool-calls", "function-call",
-        ],
-      } as never);
-    } catch (e) {
-      fail(String((e as { message?: string })?.message ?? e ?? ""));
+      const reply = await cbRef.current.onUserSpeech(text).catch(() => null);
+      if (reply) {
+        setLines((prev) => [...prev.slice(-5), { role: "assistant", text: reply }]);
+        speak(reply);
+      } else {
+        setState(wantRef.current ? "listening" : "idle");
+      }
+    } finally {
+      busyRef.current = false;
+      cbRef.current.onSync();
     }
   }
 
-  async function stop() {
-    if (hintTimer.current) clearTimeout(hintTimer.current);
-    await vapiRef.current?.stop().catch(() => {});
-    setState("idle"); setLevel(0); setHint(null);
+  function start() {
+    setError(null);
+    const Ctor = recognitionCtor();
+    if (!Ctor) {
+      setState("error");
+      setError("Voice typing is not supported in this browser. Please use Chrome or Edge, or type / use Book with buttons.");
+      return;
+    }
+    wantRef.current = true;
+    const rec = new Ctor();
+    recRef.current = rec;
+    rec.lang = langRef.current;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.onstart = () => setState("listening");
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const result = e.results[i];
+        const transcript = result[0]?.transcript ?? "";
+        if (result.isFinal) {
+          const text = transcript.trim();
+          if (text) void handleFinal(text);
+        } else {
+          interim += transcript;
+        }
+      }
+      const live = interim.trim();
+      if (live) {
+        setState((s) => (s === "speaking" ? s : "hearing"));
+        cbRef.current.onPartialSpeech(live); // typed into composer as you speak
+      }
+    };
+    rec.onerror = (e) => {
+      const code = e.error ?? "";
+      if (code === "no-speech" || code === "aborted") return; // onend restarts
+      wantRef.current = false;
+      setState("error");
+      setError(code === "not-allowed" || code === "service-not-allowed"
+        ? "Microphone permission was denied. Allow the mic in your browser settings, then tap Talk again — or type your request."
+        : code === "network"
+          ? "Voice typing needs internet in this browser. Check your connection, or type your request."
+          : "Voice typing stopped. Tap Talk to try again, or type / use Book with buttons.");
+    };
+    rec.onend = () => {
+      // Chrome ends recognition after silence; restart while user wants mic.
+      if (wantRef.current && recRef.current === rec) {
+        try { rec.start(); return; } catch { /* fall through */ }
+      }
+      if (!busyRef.current) setState((s) => (s === "error" ? s : "idle"));
+    };
+    try {
+      rec.start();
+      setState("listening");
+    } catch {
+      setState("error");
+      setError("Could not start voice typing. Tap Talk again, or type your request.");
+    }
   }
 
-  const active = state === "connecting" || state === "listening" || state === "hearing" || state === "speaking";
-  const bars = [0.15, 0.35, 0.55, 0.8];
+  function stop() {
+    wantRef.current = false;
+    recRef.current?.stop();
+    recRef.current = null;
+    window.speechSynthesis?.cancel();
+    setState("idle");
+  }
+
+  function toggleLang(next: Lang) {
+    setLang(next);
+    langRef.current = next;
+    if (wantRef.current) { // restart recognition in the new language
+      const rec = recRef.current;
+      recRef.current = null;
+      rec?.abort();
+      setTimeout(start, 150);
+    }
+  }
+
+  const active = state === "listening" || state === "hearing" || state === "speaking";
   return (
     <div className="border-t border-hairline bg-surface px-4 py-3 sm:px-5">
       <div className="flex flex-wrap items-center gap-3">
@@ -162,38 +193,36 @@ export default function VoicePanel({
           </span>
         ) : (
           <span className="flex items-center gap-3">
-            <button type="button" onClick={stop} aria-label="End call" aria-pressed={true}
-              className="mic-pulse flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-danger text-white transition duration-140 hover:bg-danger-hover active:scale-[0.98]">
-              <PhoneOff className="h-5 w-5" />
+            <button type="button" onClick={stop} aria-label="Stop voice" aria-pressed={true}
+              className="flex h-11 w-11 shrink-0 animate-pulse items-center justify-center rounded-full bg-red-600 text-white transition duration-140 hover:bg-red-700 active:scale-[0.98]">
+              <Square className="h-4 w-4" />
             </button>
-            <span className="text-sm font-medium text-danger">End call</span>
+            <span className="text-sm font-medium text-ink">Stop</span>
           </span>
         )}
-        {active && (
-          <span aria-hidden className="flex h-6 items-end gap-1" title="Microphone level">
-            {bars.map((t, i) => (
-              <span key={i} className={`w-1.5 rounded-full transition-all ${level > t ? "bg-success" : "bg-hairline"}`}
-                style={{ height: `${8 + i * 5}px` }} />
-            ))}
-          </span>
-        )}
+        <div className="flex overflow-hidden rounded-full border border-hairline-strong" role="group" aria-label="Voice language">
+          {(["ur-PK", "en-US"] as Lang[]).map((l) => (
+            <button key={l} type="button" onClick={() => toggleLang(l)} aria-pressed={lang === l}
+              className={`min-h-11 px-3.5 text-[13px] font-medium transition duration-140 ${lang === l ? "bg-ink text-white" : "bg-surface text-muted hover:bg-surface-muted"}`}>
+              {l === "ur-PK" ? "اردو / Roman Urdu" : "English"}
+            </button>
+          ))}
+        </div>
         <p role="status" className="flex min-w-0 items-center gap-2 text-[13px] leading-snug text-muted">
-          {state === "connecting" && <><Loader2 className="h-4 w-4 animate-spin" /> Connecting… allow microphone access</>}
-          {state === "listening" && <><span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-success" /> Listening — speak in English or Urdu, your words appear in the chat</>}
-          {state === "hearing" && <><span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-success" /> Hearing you… keep speaking</>}
-          {state === "speaking" && <><span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-ink" /> Assistant speaking…</>}
-          {state === "idle" && "Voice uses the same booking system — nothing changes until you confirm."}
+          {state === "listening" && <><span aria-hidden className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-500" /> Listening — speak now, your words type into the chat</>}
+          {state === "hearing" && <><span aria-hidden className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-500" /> Hearing you…</>}
+          {state === "speaking" && <><span aria-hidden className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-ink" /> Assistant speaking…</>}
+          {state === "idle" && "Free browser voice — nothing changes until you confirm."}
           {state === "error" && "Voice unavailable right now."}
         </p>
       </div>
-      {hint && active && <p role="status" className="mt-3 rounded-md border border-warning/40 bg-warning-bg px-3.5 py-2.5 text-sm text-warning">{hint}</p>}
-      {error && <p role="alert" className="mt-3 rounded-md border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="mt-2.5 rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-800 ring-1 ring-red-200">{error}</p>}
       {!!lines.length && (
         <ol aria-label="Voice transcript" className="mt-3 space-y-1.5">
           {lines.map((line, i) => (
             <li key={i} className="text-sm leading-relaxed">
               <span className="font-semibold">{line.role === "user" ? "You: " : "Assistant: "}</span>
-              <span dir={/[\u0600-\u06FF]/.test(line.text) ? "auto" : undefined} className={`text-body ${/[\u0600-\u06FF]/.test(line.text) ? "font-urdu" : ""}`}>{line.text}</span>
+              <span className="text-body">{line.text}</span>
             </li>
           ))}
         </ol>
