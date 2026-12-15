@@ -1,10 +1,10 @@
 import { doctorBySlug, type DoctorDef } from "./constants";
 import { addDays, clinicNowUtc, clinicToday, formatLong, formatShort, minutesToTime, utcToPkt, weekdayName, weekdayOf } from "./clinic-date";
 import { isWorkingDay, nearestAlternatives } from "./schedule";
-import { cardDTO } from "./serialize";
+import { cardDTO, passDTO } from "./serialize";
 import { newId, store, type AppointmentRow, type PendingRow } from "./store";
 import { t, type Lang } from "./templates";
-import type { AlternativeDTO, CardDTO, ChatResult, Outcome } from "./types";
+import type { AlternativeDTO, CardDTO, ChatResult, Outcome, PassDTO } from "./types";
 import { ApiError } from "./auth";
 
 export type RejectCode = "WEEKEND_CLOSED" | "DOCTOR_OFF_DAY" | "OUTSIDE_HOURS" | "OFF_GRID" | "IN_PAST" | "PATIENT_CONFLICT" | "SLOT_TAKEN";
@@ -147,11 +147,25 @@ export function confirmPending(patientId: string, pendingId: string, lang: Lang)
   const pending = db.pendings.find((p) => p.id === pendingId && p.patientId === patientId);
   if (!pending) throw new ApiError(404, "PENDING_NOT_FOUND", "That request is no longer available.");
   const base = { card: null, alternatives: [] as AlternativeDTO[], language: lang };
+  const trace = (final: string) => ["Confirming your appointment", final];
   if (pending.state === "CONFIRMED") {
-    return { ...base, reply: pending.resultReply ?? t("inactive", lang), appointmentsChanged: true, outcome: "ok" };
+    // Idempotent repeat: same reply, same pass (stored at confirm time;
+    // fall back to the live appointment for pendings confirmed pre-pass).
+    let pass: PassDTO | null = pending.resultPass ?? null;
+    if (!pass && pending.type !== "CANCEL" && pending.appointmentId) {
+      const appt = db.appointments.find((a) => a.id === pending.appointmentId && a.patientId === patientId);
+      if (appt && appt.status === "BOOKED") pass = passDTO(appt);
+    }
+    return {
+      ...base, reply: pending.resultReply ?? t("inactive", lang), appointmentsChanged: true,
+      outcome: "ok", pass, trace: trace("Done — saved"),
+    };
   }
   if (pending.state !== "OPEN") {
-    return { ...base, reply: t("inactive", lang), appointmentsChanged: false, outcome: "error" };
+    return {
+      ...base, reply: t("inactive", lang), appointmentsChanged: false, outcome: "error",
+      pass: null, trace: trace("Request no longer available"),
+    };
   }
   if (pending.expiresAt.getTime() < Date.now()) {
     pending.state = "SUPERSEDED";
@@ -166,6 +180,8 @@ export function confirmPending(patientId: string, pendingId: string, lang: Lang)
       reply: `${t("expired", lang)} ${fresh.reply}`, card: fresh.card, alternatives: fresh.alternatives,
       appointmentsChanged: false, outcome: "expired", language: lang,
       mode: pending.type === "BOOK" ? "book" : "reschedule", appointmentId: pending.appointmentId,
+      pass: null,
+      trace: trace(fresh.card ? "Waiting for your confirmation" : fresh.alternatives.length ? "Nearest free slots found" : "Done"),
     };
   }
   const doctor = doctorBySlug(pending.doctorSlug ?? "")!;
@@ -182,17 +198,21 @@ export function confirmPending(patientId: string, pendingId: string, lang: Lang)
         reply: r.reply, card: null, alternatives: r.alternatives, appointmentsChanged: false,
         outcome: r.outcome, language: lang,
         mode: pending.type === "BOOK" ? "book" : "reschedule", appointmentId: pending.appointmentId,
+        pass: null, trace: trace(r.alternatives.length ? "Nearest free slots found" : "Done"),
       };
     }
   }
   const now = new Date();
   let reply: string;
+  let confirmedAppt: AppointmentRow | undefined;
   if (pending.type === "BOOK") {
     const appt: AppointmentRow = {
       id: newId("appt"), patientId, doctorSlug: doctor.slug, startAt: pending.newStartAt!,
       status: "BOOKED", forChild: pending.forChild, createdAt: now, updatedAt: now,
     };
     db.appointments.push(appt);
+    confirmedAppt = appt;
+    pending.appointmentId = appt.id;
     db.changes.push({ id: newId("change"), appointmentId: appt.id, action: "BOOKED", newStartAt: appt.startAt, byUserId: patientId, byRole: "PATIENT", createdAt: now });
     const pkt = utcToPkt(appt.startAt);
     reply = t("doneBook", lang, { doctor: doctor.name, dateLong: formatLong(pkt.dateStr), time: pkt.timeStr });
@@ -200,8 +220,12 @@ export function confirmPending(patientId: string, pendingId: string, lang: Lang)
     const appt = ownAppointment(patientId, pending.appointmentId!);
     if (!appt) {
       pending.state = "FAILED"; updateCardState(pending.id, "failed");
-      return { ...base, reply: t("noneToChange", lang), appointmentsChanged: false, outcome: "need_info" };
+      return {
+        ...base, reply: t("noneToChange", lang), appointmentsChanged: false, outcome: "need_info",
+        pass: null, trace: trace("Done"),
+      };
     }
+    confirmedAppt = appt;
     const oldStartAt = appt.startAt;
     if (pending.type === "RESCHEDULE") {
       appt.startAt = pending.newStartAt!; appt.updatedAt = now;
@@ -217,8 +241,11 @@ export function confirmPending(patientId: string, pendingId: string, lang: Lang)
   }
   pending.state = "CONFIRMED";
   pending.resultReply = reply;
+  // Pass for book/reschedule only; a confirmed cancel never issues one.
+  const pass = pending.type !== "CANCEL" && confirmedAppt ? passDTO(confirmedAppt) : null;
+  pending.resultPass = pass ?? undefined;
   updateCardState(pending.id, "confirmed");
-  return { ...base, reply, appointmentsChanged: true, outcome: "ok" };
+  return { ...base, reply, appointmentsChanged: true, outcome: "ok", pass, trace: trace("Done — saved") };
 }
 
 export function declinePending(patientId: string, pendingId: string, lang: Lang): ChatResult {
@@ -228,7 +255,10 @@ export function declinePending(patientId: string, pendingId: string, lang: Lang)
     pending.state = "DECLINED";
     updateCardState(pending.id, "declined");
   }
-  return { reply: t("declined", lang), card: null, alternatives: [], appointmentsChanged: false, outcome: "ok", language: lang };
+  return {
+    reply: t("declined", lang), card: null, alternatives: [], appointmentsChanged: false,
+    outcome: "ok", language: lang, pass: null, trace: ["Done"],
+  };
 }
 
 export function latestOpenPending(patientId: string): PendingRow | undefined {

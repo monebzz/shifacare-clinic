@@ -21,7 +21,7 @@ export default function DoctorPage() {
     })();
   }, [router]);
   if (!session) {
-    return <main className="flex min-h-dvh items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-teal-700" /></main>;
+    return <main className="flex min-h-dvh items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-clinic" /></main>;
   }
   return (
     <div className="min-h-dvh">
@@ -32,9 +32,9 @@ export default function DoctorPage() {
           {session.user.name} · clinic date {session.clinicDateLabel}. Patients book and move visits through the assistant; this list updates on refresh.
         </p>
         {appointments === null ? (
-          <div className="mt-6 space-y-3">{[0, 1].map((i) => <div key={i} className="h-24 animate-pulse rounded-3xl bg-hairline-soft" />)}</div>
+          <div className="mt-6 space-y-3">{[0, 1].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-hairline-soft" />)}</div>
         ) : appointments.length === 0 ? (
-          <div className="mt-6 rounded-3xl border border-hairline bg-card px-5 py-12 text-center shadow-card">
+          <div className="mt-6 rounded-xl border border-hairline bg-card px-5 py-12 text-center shadow-card">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark">
               <CalendarClock className="h-6 w-6" />
             </span>
@@ -43,7 +43,7 @@ export default function DoctorPage() {
           </div>
         ) : (
           <>
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-3xl border border-hairline bg-card px-5 py-4 shadow-card">
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-hairline bg-card px-5 py-4 shadow-card">
               <p className="text-sm"><span className="text-xl font-semibold tabular-nums tracking-tight">{appointments.length}</span>{" "}
                 <span className="text-muted">booked {appointments.length === 1 ? "visit" : "visits"}</span></p>
               <span aria-hidden className="hidden h-8 w-px bg-hairline sm:block" />
@@ -58,7 +58,7 @@ export default function DoctorPage() {
                     {a.dateLabel}
                   </li>
                 )}
-                <li className="overflow-hidden rounded-3xl border border-hairline bg-card shadow-card transition hover:shadow-lift">
+                <li className="overflow-hidden rounded-xl border border-hairline bg-card shadow-card transition hover:shadow-lift">
                   <div className="flex items-center gap-4 p-5">
                     <span aria-hidden className="hidden h-12 w-1.5 shrink-0 rounded-full sm:block"
                       style={{ background: DOCTOR_COLORS[a.doctorSlug] ?? "#0d9488" }} />

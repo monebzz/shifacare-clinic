@@ -9,7 +9,7 @@ and never sees other patients' data.
 
 - Live link: https://shifacare-clinic-two.vercel.app
 - Demo video: _add after recording_
-- Spec: [`MASTER_PLAN.md`](MASTER_PLAN.md) · Design: [`DESIGN.md`](DESIGN.md) (Cal.com system via getdesign.md, teal clinic override)
+- Spec: [`MASTER_PLAN.md`](MASTER_PLAN.md) · Design: [`DESIGN.md`](DESIGN.md) (Cal.com system via getdesign.md, black primary, fixed doctor colours)
 
 ## Stack
 
@@ -77,6 +77,16 @@ booking.ts / schedule.ts   (the only code that touches appointments)
 seeded store (persisted to Postgres via DATABASE_URL; normalized schema in prisma/)
 ```
 
+Voice, chat and buttons share one booking path. The Vapi assistant is started with the
+supplied assistant ID plus `assistantOverrides` that pin a strict system prompt and a
+client-side `clinic_assistant` function tool: the handler forwards the patient's exact
+spoken words to `POST /api/chat` (same session cookie) and the assistant speaks only the
+backend reply. It cannot invent availability or bookings, spoken yes/no goes through the
+same pending-confirm flow, and emergency phrases hit the same pre-AI guard. Route chosen
+over a transient assistant so the supplied assistant (voice/persona) is used while the
+booking rules stay in code; if the dashboard assistant later blocks overrides, switch
+`VoicePanel` to a transient config with the same prompt/tool.
+
 Safety is structural: every query is scoped by the session user, propose never mutates, only
 Confirm mutates, and confirm re-validates before saving so two simultaneous confirms for one
 slot produce exactly one booking.
@@ -89,7 +99,9 @@ slot produce exactly one booking.
   Reset demo data restores the seed in one click.
 - AI extractor needs OpenRouter keys; without them the parser handles the main flows and
   unclear messages get a clarifying reply.
-- Doctor screen is read-only. No voice input, no dark mode (cut by design, MASTER_PLAN §0.4).
+- Doctor screen is read-only. No dark mode.
+- Voice (Vapi) needs `NEXT_PUBLIC_VAPI_PUBLIC_KEY` + `NEXT_PUBLIC_VAPI_ASSISTANT_ID`;
+  without them the voice button is hidden and chat/buttons still work.
 
 ## Scalability notes
 

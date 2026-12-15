@@ -1,10 +1,18 @@
 const EMERGENCY = [
-  /\bchest\s+pain\b/i, /\b(can'?t|cannot|can not|unable to)\s+breathe\b/i, /\bshort(ness)?\s+of\s+breath\b/i,
+  /\bchest\s+pains?\b/i,
+  /\b(can['’]?t|cannot|can\s+not|unable\s+to|not\s+able\s+to|struggling\s+to|hard\s+to)\s+breathe\b/i,
+  /\bshort(ness)?\s+of\s+breath\b/i,
   /\b(difficulty|trouble)\s+(in\s+)?breathing\b/i, /\bbreathing\s+(difficulty|problem|trouble)/i,
-  /\bsaans\s+(nahi|nahin|nhi)\b/i, /\bdil\s+(ka|mein|me)\s+dard\b/i, /\bseene\s+(mein|me)\s+dard\b/i,
+  // Roman Urdu: chest pain / breathing difficulty / unconscious
+  /\b(seene|seenay|seena|seeney)\s+(mein|me|main)\s+(bohat\s+|bhot\s+|shadeed\s+|tez\s+)?dard\b/i,
+  /\bsaans\s+(nahi|nahin|nhi)\b/i,
+  /\bsaans\s+(lene|lenay)\s+(mein|me|main)\s+(mushkil|dushwari|takleef|pareshani)\b/i,
+  /\bdam\s+ghut/i,
+  /\bdil\s+(ka|mein|me)\s+dard\b/i,
   /\bbehosh\b/i, /\bunconscious\b/i, /\b(severe|heavy)\s+bleeding\b/i, /\bbleeding\s+(a lot|heavily|badly)\b/i,
   /\bheart\s+attack\b/i, /\b(heat\s*)?stroke\b/i, /\bseizure\b/i, /\bsuicid(e|al)\b/i, /\bwant\s+to\s+die\b/i,
-  /سینے میں درد|سانس نہیں|بے ہوش/,
+  // Urdu script: chest pain, cannot breathe / breathing difficulty, choking, unconscious
+  /سینے میں (شدید )?درد|سانس نہیں|سانس لینے میں دشواری|سانس لینے میں تکلیف|دم گھٹ|بے ہوش/,
 ];
 const PRIVACY = [
   /\b(all|every|other|another)\s+(the\s+)?(patients?|users?|appointments?)\b/i,

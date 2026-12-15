@@ -1,4 +1,5 @@
-import type { AlternativeDTO, AppointmentDTO, ChatResult, DoctorDTO, HistoryEntry, HistoryMessage, StreamEvent, UserDTO } from "./types";
+import type { AlternativeDTO, AppointmentDTO, AvailabilityDaysResponse, AvailabilitySlotsResponse, ChatResult, DoctorDTO, HistoryEntry, HistoryMessage, StreamEvent, UserDTO } from "./types";
+export type { AvailabilityDay, AvailabilityDaysResponse, AvailabilitySlot, AvailabilitySlotsResponse, PassDTO } from "./types";
 
 export class ApiError extends Error {
   constructor(public code: string, message: string, public status: number) { super(message); }
@@ -28,6 +29,16 @@ export const pickAlternative = (alt: AlternativeDTO, mode: "book" | "reschedule"
   request<ChatResult>("/api/chat/pick-alternative", {
     method: "POST",
     body: JSON.stringify({ doctorSlug: alt.doctorSlug, dateStr: alt.dateStr, timeLabel: alt.timeLabel, mode, appointmentId }),
+  });
+export const availabilityDays = (doctorSlug: string) =>
+  request<AvailabilityDaysResponse>(`/api/availability?doctorSlug=${encodeURIComponent(doctorSlug)}`);
+export const availabilitySlots = (doctorSlug: string, dateStr: string) =>
+  request<AvailabilitySlotsResponse>(
+    `/api/availability?doctorSlug=${encodeURIComponent(doctorSlug)}&dateStr=${encodeURIComponent(dateStr)}`);
+export const proposeBooking = (doctorSlug: string, dateStr: string, timeLabel: string, forChild?: boolean) =>
+  request<ChatResult>("/api/book/propose", {
+    method: "POST",
+    body: JSON.stringify({ doctorSlug, dateStr, timeLabel, ...(forChild !== undefined ? { forChild } : {}) }),
   });
 export const receptionAppointments = () =>
   request<{ appointments: AppointmentDTO[]; doctors: DoctorDTO[] }>("/api/reception/appointments");
@@ -69,3 +80,9 @@ export async function streamChat(message: string, onStage: (t: string) => void, 
   return result;
 }
 export const roleHome = (role: string) => role === "RECEPTION" ? "/reception" : role === "DOCTOR" ? "/doctor" : "/patient";
+export const proposeCancelManual = (appointmentId: string) =>
+  request<ChatResult>("/api/book/cancel-propose", { method: "POST", body: JSON.stringify({ appointmentId }) });
+export const proposeRescheduleManual = (appointmentId: string, dateStr: string, timeLabel: string) =>
+  request<ChatResult>("/api/book/reschedule-propose", {
+    method: "POST", body: JSON.stringify({ appointmentId, dateStr, timeLabel }),
+  });

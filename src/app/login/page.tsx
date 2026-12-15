@@ -46,23 +46,21 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
-      <section className="relative overflow-hidden bg-clinic-deep text-white">
-        <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-clinic/40 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-brand-green-soft/20 blur-3xl" />
+      <section className="relative overflow-hidden border-r border-hairline bg-surface-soft text-ink">
         <div className="relative mx-auto flex h-full w-full max-w-xl flex-col px-5 py-5 sm:px-10 sm:py-7 lg:py-12">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-clinic-dark shadow-lift sm:h-11 sm:w-11">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-clinic text-white shadow-card sm:h-11 sm:w-11">
               <HeartPulse className="h-5.5 w-5.5 sm:h-6 sm:w-6" />
             </span>
             <div className="min-w-0">
               <p className="whitespace-nowrap text-[15px] font-semibold leading-tight tracking-tight sm:text-base">
                 ShifaCare <span className="hidden min-[420px]:inline">Family </span>Clinic
               </p>
-              <p className="whitespace-nowrap text-xs leading-tight text-white/70 sm:text-sm">
+              <p className="whitespace-nowrap text-xs leading-tight text-muted sm:text-sm">
                 <span className="hidden min-[420px]:inline">Islamabad · </span>AI Booking Assistant
               </p>
             </div>
-            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1.5 text-[11px] font-medium ring-1 ring-white/20 sm:px-3 sm:text-xs">
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-2.5 py-1.5 text-[11px] font-medium text-body ring-1 ring-hairline sm:px-3 sm:text-xs">
               <CalendarDays className="h-3.5 w-3.5" />
               <span className="sm:hidden">15 Dec 2026</span>
               <span className="hidden sm:inline">Tue 15 Dec 2026</span>
@@ -73,17 +71,17 @@ export default function LoginPage() {
             <h1 className="max-w-md text-[28px] font-semibold leading-[1.12] tracking-tight sm:text-5xl sm:leading-[1.1]">
               Book your visit in plain words.
             </h1>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-white/75 sm:mt-4 sm:text-base">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-body sm:mt-4 sm:text-base">
               Type in English or Roman Urdu — “parson busy hoon, Friday kar do” works.
               The assistant proposes, you confirm, and only then is anything saved.
             </p>
-            <ul className="mt-6 hidden space-y-2.5 text-sm text-white/85 sm:block">
+            <ul className="mt-6 hidden space-y-2.5 text-sm text-body sm:block">
               <li className="flex items-center gap-2.5">
-                <MessageCircle className="h-4 w-4 shrink-0 text-brand-green-soft" />
+                <MessageCircle className="h-4 w-4 shrink-0 text-clinic" />
                 Real schedule checked by code, never guessed by AI
               </li>
               <li className="flex items-center gap-2.5">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-brand-green-soft" />
+                <ShieldCheck className="h-4 w-4 shrink-0 text-clinic" />
                 Nothing changes until you press Confirm
               </li>
             </ul>
@@ -91,15 +89,15 @@ export default function LoginPage() {
 
           <div className="mt-10 hidden gap-3 sm:grid-cols-3 lg:mt-auto lg:grid">
             {DOCTORS.map((d) => (
-              <div key={d.name} className="rounded-2xl bg-white/[0.07] p-4 ring-1 ring-white/15 backdrop-blur">
+              <div key={d.name} className="rounded-xl border border-hairline bg-card p-4 shadow-card">
                 <span className="block h-2 w-2 rounded-full" style={{ background: d.color }} />
                 <p className="mt-3 text-sm font-semibold leading-snug">{d.name}</p>
-                <p className="mt-0.5 text-xs text-white/70">{d.speciality}</p>
-                <p className="mt-2 text-xs tabular-nums text-white/60">{d.hours}</p>
+                <p className="mt-0.5 text-xs text-muted">{d.speciality}</p>
+                <p className="mt-2 text-xs tabular-nums text-muted">{d.hours}</p>
               </div>
             ))}
           </div>
-          <p className="mt-8 hidden text-xs text-white/50 lg:block">
+          <p className="mt-8 hidden text-xs text-muted lg:block">
             Clinic date: Tue 15 Dec 2026 · Closed Saturday and Sunday · Emergencies: call 1122
           </p>
         </div>
@@ -124,14 +122,14 @@ export default function LoginPage() {
               <label htmlFor="email" className="text-sm font-medium">Email</label>
               <input id="email" type="email" autoComplete="username" required value={email}
                 onChange={(e) => setEmail(e.target.value)} placeholder="bilal@shifacare.example"
-                className="mt-2 h-12 w-full rounded-xl border border-hairline bg-card px-4 text-[15px] shadow-card outline-none transition placeholder:text-muted/70 focus:border-clinic focus:ring-4 focus:ring-clinic-soft" />
+                className="mt-2 h-12 w-full rounded-lg border border-hairline bg-card px-4 text-[15px] outline-none transition placeholder:text-muted/70 focus:border-clinic focus:ring-4 focus:ring-clinic-soft" />
             </div>
             <div>
               <label htmlFor="password" className="text-sm font-medium">Password</label>
               <div className="relative mt-2">
                 <input id="password" type={show ? "text" : "password"} autoComplete="current-password" required value={password}
                   onChange={(e) => setPassword(e.target.value)} placeholder="Your password"
-                  className="h-12 w-full rounded-xl border border-hairline bg-card px-4 pr-12 text-[15px] shadow-card outline-none transition placeholder:text-muted/70 focus:border-clinic focus:ring-4 focus:ring-clinic-soft" />
+                  className="h-12 w-full rounded-lg border border-hairline bg-card px-4 pr-12 text-[15px] outline-none transition placeholder:text-muted/70 focus:border-clinic focus:ring-4 focus:ring-clinic-soft" />
                 <button type="button" aria-label={show ? "Hide password" : "Show password"} onClick={() => setShow(!show)}
                   className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted transition hover:bg-clinic-soft hover:text-clinic-dark">
                   {show ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
@@ -139,7 +137,7 @@ export default function LoginPage() {
               </div>
             </div>
             <button type="submit" disabled={busy}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-clinic text-[15px] font-semibold text-white shadow-lift transition hover:bg-clinic-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-clinic text-[15px] font-semibold text-white shadow-card transition hover:bg-clinic-dark active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
               {busy ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : null}
               {busy ? "Logging in…" : "Log in"}
               {!busy && <ArrowRight className="h-4.5 w-4.5" />}

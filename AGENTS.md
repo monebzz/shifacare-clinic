@@ -6,7 +6,7 @@ Source of truth: `MASTER_PLAN.md` (read section 0 Laws, section 1 fixed facts, s
 - Follow DESIGN.md at the repository root for all UI work: layout, color, type, spacing and components.
 - Use its tokens through the exported theme (Tailwind classes or CSS variables). Never hard-code hex, px or font values.
 - Before finishing UI work, check the result against DESIGN.md.
-- ShifaCare overrides in DESIGN.md win: teal primary, fixed doctor colours, Inter.
+- ShifaCare overrides in DESIGN.md win: Cal.com black primary, fixed doctor colours, Inter.
 
 ## Laws (summary)
 - Propose never mutates. Only Confirm mutates.

@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { Pool, type PoolClient } from "pg";
 import { DEMO_PASSWORD, DOCTORS, SEED_APPOINTMENTS, SEED_USERS, type DoctorDef } from "./constants";
 import { pktToUtc } from "./clinic-date";
-import type { Role } from "./types";
+import type { PassDTO, Role } from "./types";
 
 // Synchronous seeded store: the booking/chat logic reads and mutates these
 // arrays directly. When DATABASE_URL is set, withStore() below loads the
@@ -27,6 +27,8 @@ export interface PendingRow {
   state: "OPEN" | "CONFIRMED" | "DECLINED" | "SUPERSEDED" | "FAILED";
   appointmentId?: string; doctorSlug?: string; newStartAt?: Date; forChild: boolean;
   expiresAt: Date; resultReply?: string; createdAt: Date;
+  /** Plain-JSON pass from a confirmed book/reschedule; survives serialize as-is. */
+  resultPass?: PassDTO;
 }
 export interface ChatMessageRow {
   id: string; patientId: string; role: "user" | "assistant"; content: string;

@@ -46,7 +46,7 @@ export default function ReceptionPage() {
         await refresh();
       } catch { router.replace("/login"); }
     })();
-    const id = setInterval(() => { if (document.visibilityState === "visible") refresh().catch(() => {}); }, 15000);
+    const id = setInterval(() => { if (document.visibilityState === "visible") refresh().catch(() => {}); }, 3000);
     return () => clearInterval(id);
   }, [router, refresh]);
 
@@ -57,7 +57,7 @@ export default function ReceptionPage() {
   }, [toast]);
 
   if (!session) {
-    return <main className="flex min-h-dvh items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-teal-700" /></main>;
+    return <main className="flex min-h-dvh items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-clinic" /></main>;
   }
 
   const visible = (appointments ?? []).filter((a) =>
@@ -129,7 +129,7 @@ export default function ReceptionPage() {
 
         <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((s) => (
-            <div key={s.label} className="flex items-start gap-3.5 rounded-3xl border border-hairline bg-card p-4 shadow-card sm:p-5">
+            <div key={s.label} className="flex items-start gap-3.5 rounded-xl border border-hairline bg-card p-4 shadow-card sm:p-5">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-clinic-soft text-clinic-dark">
                 <s.icon className="h-5 w-5" />
               </span>
@@ -142,7 +142,7 @@ export default function ReceptionPage() {
           ))}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2.5 rounded-3xl border border-hairline bg-card p-3.5 shadow-card">
+        <div className="mt-5 flex flex-wrap items-center gap-2.5 rounded-xl border border-hairline bg-card p-3.5 shadow-card">
           <span className="flex items-center gap-2 px-1.5 text-sm font-medium text-muted">
             <Users className="h-4 w-4" /> Filter
           </span>
@@ -157,7 +157,7 @@ export default function ReceptionPage() {
             className="min-h-11 min-w-[142px] flex-1 rounded-full border border-hairline bg-canvas/60 px-4 text-sm outline-none transition focus:border-clinic focus:ring-4 focus:ring-clinic-soft sm:min-w-0 sm:flex-none" />
           <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-hairline bg-canvas/60 px-4 text-sm">
             <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)}
-              className="h-4 w-4 accent-teal-700" />
+              className="h-4 w-4 accent-black" />
             Show cancelled
           </label>
           <button type="button" aria-label="Refresh" onClick={() => refresh().catch(() => setToast("Connection problem. Please retry."))}
@@ -167,7 +167,7 @@ export default function ReceptionPage() {
         </div>
 
         {slotStrip && (
-          <section aria-label="Availability" className="mt-5 rounded-3xl border border-hairline bg-card p-5 shadow-card">
+          <section aria-label="Availability" className="mt-5 rounded-xl border border-hairline bg-card p-5 shadow-card">
             <h2 className="text-[15px] font-semibold tracking-tight">{selectedDoctor!.name} · {dateFilter}</h2>
             <p className="mt-0.5 text-xs text-muted">Free slots can still be booked by patients in the chat.</p>
             <div className="mt-3.5 flex flex-wrap gap-2">
@@ -182,7 +182,7 @@ export default function ReceptionPage() {
         )}
 
         <div className="mt-5 grid items-start gap-5 lg:grid-cols-[1fr_360px]">
-          <section aria-label="Appointments" className="overflow-hidden rounded-3xl border border-hairline bg-card shadow-card">
+          <section aria-label="Appointments" className="overflow-hidden rounded-xl border border-hairline bg-card shadow-card">
             <div className="flex items-center justify-between border-b border-hairline-soft px-5 py-4">
               <h2 className="text-[15px] font-semibold tracking-tight">Appointments</h2>
               <span className="rounded-full bg-clinic-soft px-3 py-1 text-xs font-medium text-clinic-dark ring-1 ring-clinic-tint">
@@ -251,7 +251,7 @@ export default function ReceptionPage() {
                             {a.status}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-xs text-muted">{a.lastChange?.label ?? "Original booking"}</td>
+                        <td className="min-w-32 px-5 py-3.5 text-xs leading-relaxed text-muted">{a.lastChange?.label ?? "Original booking"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -261,7 +261,7 @@ export default function ReceptionPage() {
             )}
           </section>
 
-          <section aria-label="Change history" className="rounded-3xl border border-hairline bg-card p-5 shadow-card">
+          <section aria-label="Change history" className="rounded-xl border border-hairline bg-card p-5 shadow-card">
             <h2 className="text-[15px] font-semibold tracking-tight">Change history</h2>
             <p className="mt-0.5 text-xs text-muted">Newest first. Confirmed changes only.</p>
             {history.length === 0 ? (
@@ -290,7 +290,7 @@ export default function ReceptionPage() {
 
       {resetOpen && (
         <div className="fixed inset-0 z-20 flex items-center justify-center bg-clinic-deep/50 px-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="reset-title">
-          <div className="w-full max-w-md rounded-3xl bg-card p-6 shadow-lift sm:p-7">
+          <div className="w-full max-w-md rounded-xl bg-card p-6 shadow-lift sm:p-7">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-100">
               <RotateCcw className="h-5 w-5" />
             </span>

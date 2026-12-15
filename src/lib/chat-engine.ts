@@ -53,12 +53,29 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
     id: newId("msg"), patientId, role: "user", content: text, language: lang, createdAt: new Date(),
   });
 
+  // Live trace: every stage emitted is also collected (ellipsis stripped,
+  // consecutive duplicates dropped) and persisted with the reply.
+  const trace: string[] = [];
+  const pushTrace = (step: string) => {
+    const clean = step.replace(/…+$/, "").replace(/\.{3}$/, "").trim();
+    if (clean && trace[trace.length - 1] !== clean) trace.push(clean);
+  };
+  const stage = (text: string) => { pushTrace(text); emit(text); };
+
   const finish = (result: ChatResult, pendingId?: string): ChatResult => {
+    pushTrace(
+      result.kind === "emergency" ? "Emergency — no booking made"
+        : result.card ? "Waiting for your confirmation"
+          : result.appointmentsChanged ? "Done — saved"
+            : result.alternatives.length ? "Nearest free slots found" : "Done",
+    );
+    result.trace = [...trace];
     db.messages.push({
       id: newId("msg"), patientId, role: "assistant", content: result.reply, language: result.language,
       meta: {
         card: result.card ?? undefined, alternatives: result.alternatives,
         cardState: result.card?.state, mode: result.mode, appointmentId: result.appointmentId,
+        kind: result.kind, trace: result.trace, pass: result.pass ?? undefined,
       },
       pendingId: pendingId ?? result.card?.pendingId, createdAt: new Date(),
     });
@@ -67,6 +84,7 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
   const simple = (reply: string, outcome: ChatResult["outcome"] = "ok"): ChatResult => ({
     reply, card: null, alternatives: [], appointmentsChanged: false, outcome, language: lang,
   });
+  const emergency = (): ChatResult => ({ ...simple(t("emergency", lang), "guard"), kind: "emergency", pass: null });
   const fromProposal = (p: ProposalResult, mode?: "book" | "reschedule", appointmentId?: string): ChatResult => {
     if (p.alternatives.length) {
       db.drafts.set(patientId, { ...draft, intent: mode, mode, appointmentId, lastAlternatives: p.alternatives, updatedAt: Date.now() });
@@ -81,25 +99,26 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
 
   // Guards first, always.
   const guard = checkGuards(text);
-  if (guard === "emergency") return finish(simple(t("emergency", lang), "guard"));
+  if (guard === "emergency") return finish(emergency());
   if (guard === "privacy") return finish(simple(listReply(appointments, lang, "privacy"), "guard"));
   if (guard === "medical") return finish(simple(t("medical", lang), "guard"));
 
   // Pending confirm/decline never needs AI.
   const pending = latestOpenPending(patientId);
   if (pending && parsed.intent === "confirm") {
-    emit("Confirming your appointment…");
+    stage("Confirming your appointment…");
     const result = confirmPending(patientId, pending.id, lang);
     db.drafts.delete(patientId);
     return finish(result);
   }
   if (pending && parsed.intent === "decline") {
+    stage("Understood: decline");
     const result = declinePending(patientId, pending.id, lang);
     db.drafts.delete(patientId);
     return finish(result);
   }
 
-  emit("Understanding your request…");
+  stage("Understanding your request…");
 
   // Merge draft: a bare answer fills the missing field.
   const draftFresh = draft.updatedAt && Date.now() - draft.updatedAt < 15 * 60 * 1000;
@@ -117,12 +136,12 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
   }
 
   if (parsed.confidence === "low") {
-    emit("Understanding your request with the AI assistant…");
+    stage("Understanding your request with the AI assistant…");
     const extracted = await aiExtract(text, appointments);
     if (extracted) {
       const mapped = mapExtracted(extracted, appointments);
       if ("guard" in mapped) {
-        if (mapped.guard === "emergency") return finish(simple(t("emergency", lang), "guard"));
+        if (mapped.guard === "emergency") return finish(emergency());
         if (mapped.guard === "privacy") return finish(simple(listReply(appointments, lang, "privacy"), "guard"));
         return finish(simple(t("medical", lang), "guard"));
       }
@@ -137,13 +156,21 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
       lastAlternatives: draft.lastAlternatives, updatedAt: Date.now(), ...extra,
     });
 
+  const understood: Partial<Record<Parsed["intent"], string>> = {
+    book: "Understood: book appointment",
+    reschedule: "Understood: reschedule",
+    cancel: "Understood: cancel appointment",
+    list: "Understood: show my appointments",
+  };
+  if (understood[parsed.intent]) stage(understood[parsed.intent]!);
+
   switch (parsed.intent) {
     case "greeting":
       return finish(simple(t("greeting", lang, { name: patient?.name.split(" ")[0] ?? "" })));
     case "help":
       return finish(simple(t("help", lang)));
     case "list": {
-      emit("Fetching your appointments…");
+      stage("Fetching your appointments…");
       return finish(simple(listReply(appointments, lang, "listHeader")));
     }
     case "pick_alternative": {
@@ -153,7 +180,7 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
         : lastAlternatives.find((a) => a.timeLabel === parsed.timeStr) ?? lastAlternatives[0];
       if (!alt) return finish(simple(t("parserFallback", lang), "need_info"));
       const doctor = doctorBySlug(alt.doctorSlug)!;
-      emit(`Checking ${doctor.name}'s availability on ${formatLong(alt.dateStr)}…`);
+      stage(`Checking ${doctor.name}'s availability on ${formatLong(alt.dateStr)}…`);
       const startAt = pktToUtc(alt.dateStr, alt.timeLabel);
       if (draft.mode === "reschedule" && draft.appointmentId) {
         return fromProposal(proposeReschedule(patientId, draft.appointmentId, startAt, lang), "reschedule", draft.appointmentId);
@@ -164,7 +191,7 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
       if (!parsed.doctorSlug) { saveDraft({ mode: "book" }); return finish(simple(t("askDoctor", lang), "need_info")); }
       const doctor = doctorBySlug(parsed.doctorSlug)!;
       if (!parsed.dateStr) { saveDraft({ mode: "book" }); return finish(simple(t("askDate", lang), "need_info")); }
-      emit(`Checking ${doctor.name}'s availability on ${formatLong(parsed.dateStr)}…`);
+      stage(`Checking ${doctor.name}'s availability on ${formatLong(parsed.dateStr)}…`);
       if (!parsed.timeStr) {
         // Surface date-level rejections (closed / off-day / past) before asking for a time.
         const probe = validateSlot({ doctor, startAtUtc: pktToUtc(parsed.dateStr, minutesToTime(doctor.startMinute)), patientId });
@@ -185,7 +212,7 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
           card: null, alternatives, appointmentsChanged: false, outcome: "need_info", language: lang, mode: "book",
         });
       }
-      emit("Preparing your confirmation…");
+      stage("Preparing your confirmation…");
       return fromProposal(proposeBook(patientId, doctor, pktToUtc(parsed.dateStr, parsed.timeStr), lang, { forChild: parsed.forChild }), "book");
     }
     case "reschedule": {
@@ -202,7 +229,7 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
       }
       const existingPkt = utcToPkt(appt.startAt);
       const dateStr = parsed.dateStr ?? existingPkt.dateStr;
-      emit(`Checking ${doctor.name}'s availability on ${formatLong(dateStr)}…`);
+      stage(`Checking ${doctor.name}'s availability on ${formatLong(dateStr)}…`);
       if (!parsed.timeStr && parsed.partOfDay) {
         const alternatives = nearestAlternatives(doctor, pktToUtc(dateStr, existingPkt.timeStr), {
           excludeApptId: appt.id, patientId, partOfDay: parsed.partOfDay, count: 6,
@@ -217,7 +244,7 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
         });
       }
       const timeStr = parsed.timeStr ?? existingPkt.timeStr;
-      emit("Preparing your confirmation…");
+      stage("Preparing your confirmation…");
       return fromProposal(proposeReschedule(patientId, appt.id, pktToUtc(dateStr, timeStr), lang), "reschedule", appt.id);
     }
     case "cancel": {
@@ -227,7 +254,7 @@ export async function handleMessage(patientId: string, text: string, emit: Emit)
         saveDraft({});
         return finish(simple(`${t("askWhich", lang)}\n${listReply(appointments, lang, "listHeader")}`, "need_info"));
       }
-      emit("Preparing your confirmation…");
+      stage("Preparing your confirmation…");
       return fromProposal(proposeCancel(patientId, appt.id, lang), "reschedule", appt.id);
     }
     default:

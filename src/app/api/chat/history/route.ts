@@ -18,6 +18,9 @@ export async function GET(req: Request) {
             alternatives: (m.meta?.alternatives as HistoryMessage["alternatives"]) ?? [],
             mode: m.meta?.mode as HistoryMessage["mode"],
             appointmentId: m.meta?.appointmentId as string | undefined,
+            kind: m.meta?.kind as HistoryMessage["kind"],
+            trace: m.meta?.trace as HistoryMessage["trace"],
+            pass: m.meta?.pass as HistoryMessage["pass"],
             createdAtIso: m.createdAt.toISOString(),
           };
         });

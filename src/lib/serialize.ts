@@ -1,7 +1,28 @@
-import { doctorBySlug } from "./constants";
+import { doctorBySlug, type DoctorDef } from "./constants";
 import { formatLong, formatShort, utcToPkt } from "./clinic-date";
 import { store, userById, type AppointmentRow, type ChangeLogRow, type PendingRow } from "./store";
-import type { AppointmentDTO, CardDTO, HistoryEntry } from "./types";
+import type { AppointmentDTO, CardDTO, DoctorDTO, HistoryEntry, PassDTO } from "./types";
+
+export function doctorDTO(doc: DoctorDef): DoctorDTO {
+  return {
+    slug: doc.slug, name: doc.name, speciality: doc.speciality,
+    workingDays: doc.workingDays, startMinute: doc.startMinute, endMinute: doc.endMinute, color: doc.color,
+  };
+}
+
+/** Appointment pass for a confirmed booking; 30-minute slot, PKT labels. */
+export function passDTO(a: AppointmentRow): PassDTO {
+  const doc = doctorBySlug(a.doctorSlug)!;
+  const pkt = utcToPkt(a.startAt);
+  return {
+    appointmentId: a.id, doctorSlug: a.doctorSlug, doctorName: doc.name, speciality: doc.speciality,
+    patientName: userById(a.patientId)?.name ?? "Patient",
+    dateLabel: formatLong(pkt.dateStr), dateShort: formatShort(pkt.dateStr), timeLabel: pkt.timeStr,
+    startAtIso: a.startAt.toISOString(),
+    endAtIso: new Date(a.startAt.getTime() + 30 * 60 * 1000).toISOString(),
+    forChild: a.forChild || undefined,
+  };
+}
 
 export function appointmentDTO(a: AppointmentRow, opts: { withPatient?: boolean } = {}): AppointmentDTO {
   const doc = doctorBySlug(a.doctorSlug)!;
@@ -63,7 +84,7 @@ export function historyEntry(c: ChangeLogRow): HistoryEntry {
   const label = (d?: Date) => d ? `${formatShort(utcToPkt(d).dateStr)} ${utcToPkt(d).timeStr}` : undefined;
   const byLabel = c.byRole === "PATIENT" ? "by patient" : c.byRole === "RECEPTION" ? "by reception" : "by doctor";
   const text = c.action === "RESCHEDULED"
-    ? `Rescheduled: ${patientName} with ${doc?.name}, ${label(c.oldStartAt)} → ${label(c.newStartAt)} (${byLabel})`
+    ? `Rescheduled from ${label(c.oldStartAt)} → ${label(c.newStartAt)} ${byLabel} — ${patientName} with ${doc?.name}`
     : c.action === "CANCELLED"
       ? `Cancelled: ${patientName} with ${doc?.name}, ${label(c.oldStartAt)} (${byLabel})`
       : `Booked: ${patientName} with ${doc?.name}, ${label(c.newStartAt)} (${byLabel})`;
