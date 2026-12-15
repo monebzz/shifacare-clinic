@@ -1,0 +1,19 @@
+{
+  "reply": "Sorry, Dr. Nadia Rehman is already booked on Friday 18 December 2026 at 11:00. Nearest free slots:",
+  "card": null,
+  "alternatives": [
+    {
+      "doctorSlug": "nadia",
+      "doctorName": "Dr. Nadia Rehman",
+      "dateStr": "2026-12-18",
+      "dateLabel": "Friday 18 December 2026",
+      "dateShort": "Fri 18 Dec",
+      "timeLabel": "10:30",
+      "startAtIso": "2026-12-18T05:30:00.000Z"
+    }
+  ],
+  "appointmentsChanged": false,
+  "outcome": "slot_taken",
+  "language": "en",
+  "mode": "book"
+}

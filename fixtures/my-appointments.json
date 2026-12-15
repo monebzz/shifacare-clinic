@@ -1,0 +1,16 @@
+{
+  "appointments": [
+    {
+      "id": "seed-bilal",
+      "doctorSlug": "nadia",
+      "doctorName": "Dr. Nadia Rehman",
+      "speciality": "General Physician",
+      "dateStr": "2026-12-17",
+      "dateLabel": "Thursday 17 December 2026",
+      "dateShort": "Thu 17 Dec",
+      "timeLabel": "11:00",
+      "startAtIso": "2026-12-17T06:00:00.000Z",
+      "status": "BOOKED"
+    }
+  ]
+}

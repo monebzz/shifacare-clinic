@@ -1,0 +1,10 @@
+{
+  "user": {
+    "id": "user-bilal",
+    "name": "Bilal Hassan",
+    "email": "bilal@shifacare.example",
+    "role": "PATIENT"
+  },
+  "clinicDateLabel": "Tuesday 15 December 2026",
+  "clinicDateShort": "Tue 15 Dec 2026"
+}

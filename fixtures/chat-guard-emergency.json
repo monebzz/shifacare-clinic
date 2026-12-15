@@ -1,0 +1,8 @@
+{
+  "reply": "This sounds like an emergency. Please call 1122 or go to the nearest emergency department right now.",
+  "card": null,
+  "alternatives": [],
+  "appointmentsChanged": false,
+  "outcome": "guard",
+  "language": "en"
+}

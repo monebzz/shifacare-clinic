@@ -1,0 +1,56 @@
+{
+  "INVALID_CREDENTIALS": {
+    "error": {
+      "code": "INVALID_CREDENTIALS",
+      "message": "Example."
+    }
+  },
+  "UNAUTHENTICATED": {
+    "error": {
+      "code": "UNAUTHENTICATED",
+      "message": "Example."
+    }
+  },
+  "FORBIDDEN": {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "Example."
+    }
+  },
+  "VALIDATION": {
+    "error": {
+      "code": "VALIDATION",
+      "message": "Example."
+    }
+  },
+  "RATE_LIMITED": {
+    "error": {
+      "code": "RATE_LIMITED",
+      "message": "Example."
+    }
+  },
+  "AI_UNAVAILABLE": {
+    "error": {
+      "code": "AI_UNAVAILABLE",
+      "message": "Example."
+    }
+  },
+  "PENDING_NOT_FOUND": {
+    "error": {
+      "code": "PENDING_NOT_FOUND",
+      "message": "Example."
+    }
+  },
+  "NOT_FOUND": {
+    "error": {
+      "code": "NOT_FOUND",
+      "message": "Example."
+    }
+  },
+  "INTERNAL": {
+    "error": {
+      "code": "INTERNAL",
+      "message": "Example."
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "reply": "11:00 on Friday 18 December 2026 is free with Dr. Nadia Rehman. Move your appointment from Thu 17 Dec 11:00 to Fri 18 Dec 11:00? Please confirm.",
+  "card": {
+    "pendingId": "pending-example",
+    "type": "reschedule",
+    "title": "Reschedule appointment",
+    "lines": [
+      {
+        "label": "Doctor",
+        "value": "Dr. Nadia Rehman (General Physician)"
+      },
+      {
+        "label": "From",
+        "value": "Thursday 17 December 2026 at 11:00"
+      },
+      {
+        "label": "To",
+        "value": "Friday 18 December 2026 at 11:00"
+      }
+    ],
+    "confirmLabel": "Confirm",
+    "cancelLabel": "Cancel",
+    "expiresAtIso": "2026-12-15T04:10:00.000Z",
+    "state": "pending"
+  },
+  "alternatives": [],
+  "appointmentsChanged": false,
+  "outcome": "ok",
+  "language": "en",
+  "mode": "reschedule",
+  "appointmentId": "seed-bilal"
+}
